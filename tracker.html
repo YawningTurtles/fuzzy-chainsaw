@@ -173,6 +173,17 @@ td.num,th.num{text-align:right; font-variant-numeric:tabular-nums;}
   max-height:92vh; overflow-y:auto;}
 .modal h2{margin-top:0;}
 .yn{display:flex; gap:10px; margin-top:16px;}
+.wk-edit{flex-shrink:0; align-self:flex-start; margin:0; padding:3px 9px;
+  font-size:.75rem; min-height:0; opacity:.75;}
+.ed-set{display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;
+  padding:8px 0; border-top:1px solid var(--line);}
+.ed-set .ed-n{min-width:22px; font-weight:700; font-size:.85rem; padding-bottom:9px;}
+.ed-f{display:flex; flex-direction:column; gap:2px; margin:0;
+  font-size:.7rem; color:var(--faint); text-transform:uppercase; letter-spacing:.04em;}
+.ed-f input[type=number]{width:62px; margin:0; padding:8px 6px; text-align:center;}
+.ed-f.ed-sharp{flex-direction:row; align-items:center; gap:5px; padding-bottom:9px;}
+.ed-f.ed-sharp input{width:auto; margin:0;}
+.ed-set .ghost.small{margin-bottom:4px;}
 .yn button{flex:1;}
 .painscale{display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:12px;}
 .painscale button{min-height:54px; padding:6px 0; font-size:1.05rem; background:var(--panel2);
@@ -388,7 +399,7 @@ const PROGRAM = {
   title: "Kinetic Chain Program",
   programVersion: "v3 — Winter Consistency Block",
   specVersion: 5,
-  build: "2026-11-25.1",
+  build: "2026-12-02.1",
   blockStart: "2026-11-23",
   blockEnd:   "2027-03-14",
   blockWeeks: 16,
@@ -811,8 +822,34 @@ function setCutToday(date){
   const d = state.days[date || todayStr()];
   return d && d.reentry ? (d.reentry.setCut || 0) : 0;
 }
-function doseFor(mid, baseSets, date){
-  const m = MOVEMENTS[mid], r = rung(mid);
+/* A rung the ladder sits on NOW is the right prescription for today and the
+   wrong yardstick for last Monday. Copenhagen banked at 2x6 on Monday 30 Nov
+   and advanced to 3x8 on the Tuesday; because completeness was measured
+   against the live rung, that finished Monday re-read as "2 of 3 sets", went
+   back to incomplete, and took the week's strength count down with it.
+   Advancing must never rewrite what already happened, so a past day is judged
+   at the rung its sets were actually performed at. Today stays on the live
+   rung: a mid-session safety drop is meant to change the remaining dose. */
+function rungAt(mid, idx){
+  const m = MOVEMENTS[mid];
+  if (idx == null) return rung(mid);
+  const i = Math.min(Math.max(idx, 0), m.ladder.length-1);
+  return Object.assign({ i, top: i >= m.ladder.length-1 }, m.ladder[i]);
+}
+function performedRungIndex(mid, date){
+  const d = date ? state.days[date] : null;
+  const w = d && d.work ? d.work[mid] : null;
+  if (!w || !w.sets.length) return null;
+  const i = rungIndexOfSet(mid, w.sets[0]);
+  return i >= 0 ? i : null;
+}
+function judgeRungIndex(mid, date){
+  if (!date || date === todayStr()) return null;
+  return performedRungIndex(mid, date);
+}
+function doseFor(mid, baseSets, date, rungIdx){
+  const m = MOVEMENTS[mid];
+  const r = rungAt(mid, rungIdx !== undefined ? rungIdx : judgeRungIndex(mid, date));
   let sets = r.sets != null ? r.sets : baseSets;
   const cut = setCutToday(date);
   if (cut) sets = Math.max(1, sets - cut);
@@ -824,8 +861,8 @@ function doseFor(mid, baseSets, date){
   };
 }
 /* Rep movements log one entry per set; per-side holds log one per side. */
-function targetEntries(mid, baseSets, date){
-  const m = MOVEMENTS[mid], dose = doseFor(mid, baseSets, date);
+function targetEntries(mid, baseSets, date, rungIdx){
+  const m = MOVEMENTS[mid], dose = doseFor(mid, baseSets, date, rungIdx);
   return m.kind === "hold" && m.perSide ? dose.sets*2 : dose.sets;
 }
 
@@ -842,8 +879,9 @@ function targetEntries(mid, baseSets, date){
 function performanceQualifies(mid, w, baseSets, date){
   const m = MOVEMENTS[mid];
   if (!w || w.stopped) return false;
-  const dose = doseFor(mid, baseSets, date);
-  if (w.sets.length < targetEntries(mid, baseSets, date)) return false;
+  const ri = judgeRungIndex(mid, date);
+  const dose = doseFor(mid, baseSets, date, ri);
+  if (w.sets.length < targetEntries(mid, baseSets, date, ri)) return false;
   if (w.sets.some(s => s.sharp)) return false;
   if (m.kind === "hold") return w.sets.every(s => (s.seconds||0) >= dose.hold);
   const rirOK = s => s.rir != null && s.rir >= PROGRAM.rir;
@@ -2205,6 +2243,17 @@ function todayHTML(){
     banners.push(`<div class="banner amber"><span>💾 ${state.lastExport ? "It's been "+daysBetween(state.lastExport,t)+" days since your last backup" : "No backup yet"}. Your data lives only in this browser.</span>
       <button onclick="exportJSON()">Back up</button></div>`);
 
+  /* A strength day that was started and left short is almost always a set
+     that never got logged rather than a session abandoned mid-way, and until
+     it is finished the week's strength count is short too. Say so where it
+     will be seen, with the way to fix it. */
+  const short = unloggedSessions(t);
+  if (short.length){
+    const sd = short[0];
+    banners.push(`<div class="banner amber"><span>✎ ${esc(fmtShort(sd))} · ${esc(rotationFor(sd).label)} is logged short — ${esc(shortSummary(sd))}. Finish the log if you did the work.</span>
+      <button onclick="openDayEdit('${sd}')">Edit</button></div>`);
+  }
+
   const resume = state.activeSession
     ? `<div class="banner green"><span>▶ Guided Floor in progress.</span><button onclick="resumeFromBanner()">Resume</button></div>` : "";
 
@@ -2542,6 +2591,7 @@ function weekHTML(){
         <small style="display:block; color:var(--faint); font-weight:400; font-size:.75rem;">${fmtShort(date).replace(/^\w+\s/,"")}</small></div>
       <div style="flex:1; font-size:.88rem; line-height:1.4;">${bits.join(" · ")}
         ${chk ? `<div class="faint">next morning: ${chk.score}/10</div>` : ""}</div>
+      ${editableDay(date) ? `<button class="ghost small wk-edit" onclick="openDayEdit('${date}')">Edit</button>` : ""}
       <div style="display:flex; gap:5px; flex-shrink:0; padding-top:3px;">
         <span title="Floor" style="width:11px;height:11px;border-radius:50%;${d.floorComplete?"background:var(--accent);border:1px solid var(--accent)":(future?"background:var(--panel2);border:1px solid var(--line)":"background:transparent;border:1px solid #5a2b28")}"></span>
         <span title="Session" style="width:11px;height:11px;border-radius:50%;${(isStrengthDay(date) ? strengthSessionDone(date) : (rot.type==="match" ? !!d.match : d.floorComplete))?"background:var(--accent);border:1px solid var(--accent)":(future?"background:var(--panel2);border:1px solid var(--line)":"background:transparent;border:1px solid #5a2b28")}"></span>
@@ -2846,6 +2896,274 @@ function applyImport(mode){
   window._pendingImport = null;
   recomputeStreaks(); save(); closeModal(); render();
   toast(mode === "replace" ? "Backup restored ✓" : "Backups merged ✓");
+}
+
+/* ===================== editing a day already past =====================
+   Section 7's make-up slot covers a session you did not do. This covers one
+   you did and did not finish recording: a set left off because the phone was
+   in a bag, an RIR tapped a digit out, a knee score that should have read
+   higher. Twenty-one days is long enough to cover a trip and short enough
+   that a correction is still a memory rather than a reconstruction.
+
+   Two things make this safe to allow. Completeness is judged at the rung a
+   day's sets were performed at, so a backfilled set lands at the rung that
+   was in force then rather than wherever the ladder has since travelled. And
+   streaks are derived from history, so an edit does not have to unwind
+   anything -- recomputing after the write is enough. Backfilled and amended
+   sets carry a flag so the export can tell them from sets logged at the bar. */
+
+const EDIT_WINDOW_DAYS = 21;
+let editDate = null;
+
+function editableDay(date){
+  const t = todayStr();
+  return date <= t && daysBetween(date, t) <= EDIT_WINDOW_DAYS;
+}
+/* The rung in force on a past date: start at today's step and undo every
+   ladder change recorded after it. Only needed when a day has no logged set
+   to read the rung off; a manual stepTo writes no history, so clamp. */
+function rungIndexOn(mid, date){
+  const p = state.progress[mid];
+  let step = p ? p.step : 0;
+  (p && p.history ? p.history : []).forEach(h=>{
+    if (h.date > date) step += h.drop ? 1 : -1;
+  });
+  return Math.min(Math.max(step, 0), MOVEMENTS[mid].ladder.length-1);
+}
+function editRungIndex(mid, date){
+  const i = performedRungIndex(mid, date);
+  return i == null ? rungIndexOn(mid, date) : i;
+}
+/* What was on the card that day: the rotation, anything pulled in by a
+   make-up, plus any movement that carries sets but is no longer scheduled --
+   otherwise a retired or reshuffled movement's sets become uneditable. */
+function editSpecsFor(date){
+  const specs = (rotationFor(date).movements || []).slice();
+  const d = state.days[date];
+  if (d && d.makeup) (rotationFor(d.makeup.from).movements || []).forEach(s=>{
+    if (!specs.some(x => x.id === s.id)) specs.push(s);
+  });
+  if (d) Object.keys(d.work || {}).forEach(mid=>{
+    if (MOVEMENTS[mid] && !specs.some(x => x.id === mid) && (d.work[mid].sets||[]).length)
+      specs.push({ id: mid, sets: d.work[mid].sets.length });
+  });
+  return specs;
+}
+
+/* Strength days inside the edit window that carry work but fall short of the
+   dose. A day with nothing logged at all is a missed session, which the
+   make-up slot handles; this is only about days that were trained. */
+function unloggedSessions(today){
+  const out = [];
+  for (let k = 1; k <= EDIT_WINDOW_DAYS; k++){
+    const dt = addDays(today, -k);
+    if (!isStrengthDay(dt)) continue;
+    const d = state.days[dt];
+    if (!d || d.deferred || d.madeUpOn) continue;
+    const specs = rotationFor(dt).movements || [];
+    const any = specs.some(sp => ((d.work[sp.id]||{}).sets||[]).length);
+    if (!any) continue;
+    if (specs.every(sp => movementComplete(d, sp.id, sp.sets))) continue;
+    out.push(dt);
+  }
+  return out;
+}
+function shortSummary(date){
+  const d = state.days[date];
+  return (rotationFor(date).movements || [])
+    .filter(sp => !movementComplete(d, sp.id, sp.sets))
+    .map(sp => `${MOVEMENTS[sp.id].short} ${((d.work[sp.id]||{}).sets||[]).length}/${targetEntries(sp.id, sp.sets, date)}`)
+    .join(", ");
+}
+function openDayEdit(date){
+  if (!editableDay(date)){
+    toast(`Only the last ${EDIT_WINDOW_DAYS} days can be edited.`); return;
+  }
+  editDate = date;
+  showModal(dayEditHTML());
+}
+function dayEditHTML(){
+  const date = editDate, d = dayOrBlank(date), rot = rotationFor(date);
+  const specs = editSpecsFor(date);
+  const cards = specs.length
+    ? specs.map(spec => editMovementHTML(date, d, spec)).join("")
+    : `<p class="dim">No strength movements were scheduled on this day.</p>`;
+  return `<h2>Edit ${esc(fmtDate(date))}</h2>
+    <p class="faint" style="margin:0 0 4px;">${DOW[rot.day]} · ${esc(rot.label)}${d.makeup?` · + ${esc(rotationFor(d.makeup.from).label)}`:""}</p>
+    <p class="dim" style="margin:0 0 14px;">Fix what the log missed. Sets are kept at the rung you trained at that day, so a change here will not disturb where the ladder sits now.</p>
+    ${cards}
+    <div class="card">
+      <label class="ed-f ed-sharp" style="margin:0;"><input type="checkbox" id="ed-floor" ${d.floorComplete?"checked":""}>Floor done this day</label>
+    </div>
+    <div class="yn">
+      <button class="primary" onclick="saveDayEdit()">Save changes ✓</button>
+      <button class="ghost" onclick="editDate=null; closeModal(); render();">Cancel</button>
+    </div>`;
+}
+function editMovementHTML(date, d, spec){
+  const mid = spec.id, m = MOVEMENTS[mid];
+  const w = d.work[mid] || { sets: [], stopped:false };
+  const ri = editRungIndex(mid, date);
+  const dose = doseFor(mid, spec.sets, date, ri);
+  const target = targetEntries(mid, spec.sets, date, ri);
+  const hold = m.kind === "hold";
+  const unit = hold ? "hold" : "set";
+
+  const rows = w.sets.map((s,i)=>`
+    <div class="ed-set">
+      <span class="ed-n">${i+1}${hold && m.perSide ? (i%2===0?" L":" R") : ""}</span>
+      ${hold
+        ? `<label class="ed-f">sec<input type="number" id="ed-${mid}-${i}-sec" inputmode="numeric" min="0" value="${s.seconds||0}"></label>`
+        : `<label class="ed-f">reps<input type="number" id="ed-${mid}-${i}-reps" inputmode="numeric" min="0" value="${s.reps||0}"></label>
+           <label class="ed-f">RIR<input type="number" id="ed-${mid}-${i}-rir" inputmode="numeric" min="0" max="5" value="${s.rir==null?"":s.rir}"></label>`}
+      <label class="ed-f">knee<input type="number" id="ed-${mid}-${i}-pain" inputmode="numeric" min="0" max="10" value="${s.pain||0}"></label>
+      <label class="ed-f ed-sharp"><input type="checkbox" id="ed-${mid}-${i}-sharp" ${s.sharp?"checked":""}>sharp</label>
+      <button class="ghost small" title="Delete this ${unit}" onclick="deleteEditSet('${mid}',${i})">✕</button>
+    </div>`).join("");
+
+  return `<div class="card">
+    <div class="set-head"><h3 style="margin:0;">${esc(m.name)}</h3>
+      <span class="chip ${w.sets.length>=target?"green":""}">${w.sets.length}/${target}</span></div>
+    <p class="faint" style="margin:4px 0 8px;">${esc(dose.label)} · ${hold ? `${dose.sets} × ${dose.hold} sec${m.perSide?" per side":""}` : `${dose.sets} × ${dose.reps!=null?dose.reps:"max−2"}${m.perSide?"/side":""}`}</p>
+    ${rows || `<p class="dim" style="margin:0 0 8px;">Nothing logged.</p>`}
+    <div class="row" style="margin-top:10px;">
+      <button class="ghost small" onclick="addEditSet('${mid}',${spec.sets})">+ Add ${unit}</button>
+      ${w.stopped ? `<button class="ghost small" onclick="clearEditStop('${mid}')">Clear “stopped”</button>` : ""}
+    </div>
+    ${w.stopped ? `<p class="faint" style="margin:8px 0 0;">Stopped that day — ${esc(w.stopReason||"")}.</p>` : ""}
+  </div>`;
+}
+/* Read every field back into state without closing. Called before any
+   structural change so a half-typed correction is not thrown away by a
+   re-render, and once more on save. */
+function commitDayEdit(){
+  const date = editDate;
+  if (!date) return;
+  const d = getDay(date, true);
+  const fld = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value : null;
+  };
+  const int = (id, lo, hi, fallback) => {
+    const raw = fld(id);
+    if (raw == null || raw === "") return fallback;
+    const v = parseInt(raw);
+    return isNaN(v) ? fallback : Math.min(hi, Math.max(lo, v));
+  };
+  const flag = (id) => {
+    const el = document.getElementById(id);
+    return el ? !!el.checked : false;
+  };
+  editSpecsFor(date).forEach(spec=>{
+    const mid = spec.id, m = MOVEMENTS[mid], w = d.work[mid];
+    if (!w) return;
+    w.sets.forEach((s,i)=>{
+      const before = JSON.stringify([s.reps, s.rir, s.seconds, s.pain, s.sharp]);
+      if (m.kind === "hold") s.seconds = int(`ed-${mid}-${i}-sec`, 0, 3600, s.seconds||0);
+      else {
+        s.reps = int(`ed-${mid}-${i}-reps`, 0, 200, s.reps||0);
+        s.rir = int(`ed-${mid}-${i}-rir`, 0, 5, s.rir == null ? null : s.rir);
+      }
+      s.pain = int(`ed-${mid}-${i}-pain`, 0, 10, s.pain||0);
+      if (document.getElementById(`ed-${mid}-${i}-sharp`)) s.sharp = flag(`ed-${mid}-${i}-sharp`);
+      if (JSON.stringify([s.reps, s.rir, s.seconds, s.pain, s.sharp]) !== before) s.amended = true;
+      s.setNumber = i + 1;
+    });
+  });
+  if (document.getElementById("ed-floor")) d.floorComplete = flag("ed-floor");
+}
+function addEditSet(mid, baseSets){
+  commitDayEdit();
+  const date = editDate, d = getDay(date, true), m = MOVEMENTS[mid];
+  const w = workFor(d, mid);
+  const ri = editRungIndex(mid, date);
+  const dose = doseFor(mid, baseSets, date, ri);
+  const prev = w.sets[w.sets.length-1] || null;
+  const s = {
+    setNumber: w.sets.length + 1,
+    rung: dose.label, load: dose.num,
+    pain: prev ? prev.pain : 0, sharp: false,
+    loggedAt: Date.now(), backfilled: true
+  };
+  if (m.kind === "hold"){
+    s.seconds = dose.hold;
+    s.side = m.perSide ? (w.sets.length % 2 === 0 ? "Left" : "Right") : null;
+  } else {
+    s.reps = dose.reps != null ? dose.reps : (prev && prev.reps ? prev.reps : 0);
+    s.rir = PROGRAM.rir;
+  }
+  w.sets.push(s);
+  showModal(dayEditHTML());
+}
+function deleteEditSet(mid, i){
+  commitDayEdit();
+  const d = getDay(editDate, true), w = d.work[mid];
+  if (!w) return;
+  w.sets.splice(i, 1);
+  w.sets.forEach((s,k)=>{ s.setNumber = k + 1; });
+  showModal(dayEditHTML());
+}
+function clearEditStop(mid){
+  commitDayEdit();
+  const d = getDay(editDate, true), w = d.work[mid];
+  if (!w) return;
+  w.stopped = false; w.stopReason = null;
+  showModal(dayEditHTML());
+}
+/* Re-judge the day after an edit, without the live side effects: an edit must
+   not move the ladder on its own. The drop or advance that belonged to that
+   day was decided then, and a sharp set typed in afterwards is offered as a
+   question rather than applied silently. */
+function reevaluateDay(date){
+  const d = state.days[date];
+  if (!d) return;
+  editSpecsFor(date).forEach(spec=>{
+    const w = d.work[spec.id];
+    if (!w) return;
+    if (!w.sets.length){ w.evaluated = false; w.qualified = false; return; }
+    w.evaluated = movementComplete(d, spec.id, spec.sets);
+    w.qualified = performanceQualifies(spec.id, w, spec.sets, date);
+  });
+  recomputeStreaks();
+}
+function saveDayEdit(){
+  const date = editDate;
+  if (!date) { closeModal(); return; }
+  commitDayEdit();
+  const d = state.days[date] || getDay(date, true);
+  reevaluateDay(date);
+  save();
+  editDate = null;
+  closeModal(); render();
+
+  /* Rule 3 is a safety rule, so a sharp set added to a past day cannot just
+     sit in the record. It is put as a question: the rung may have moved on
+     since, and dropping it is the athlete's call, not a side effect of
+     fixing a log. */
+  const sharpNow = editSpecsFor(date).filter(spec=>{
+    const w = d.work[spec.id];
+    return w && w.sets.some(s => s.sharp && (s.backfilled || s.amended));
+  }).map(spec => spec.id);
+  const droppable = sharpNow.filter(mid => rung(mid).i > 0);
+  if (droppable.length){
+    const mid = droppable[0], m = MOVEMENTS[mid];
+    showModal(`<h2 style="color:var(--amber)">Sharp set on ${esc(fmtShort(date))}</h2>
+      <p style="margin:0;"><b>${esc(m.name)}</b> now has a set marked sharp on that day.</p>
+      <p class="dim" style="margin:8px 0 0;">${esc(PROGRAM.pain.during)}</p>
+      <p class="dim" style="margin:8px 0 0;">It is currently at <b>${esc(rung(mid).label)}</b>. Drop a rung now?</p>
+      <div class="yn">
+        <button class="primary" onclick="dropFromEdit('${mid}')">Drop a rung</button>
+        <button class="ghost" onclick="closeModal(); render();">Leave it</button></div>`);
+    return;
+  }
+  toast(`${fmtShort(date)} updated ✓`);
+}
+function dropFromEdit(mid){
+  if (dropRung(mid, "sharp set added when correcting the log")){
+    recomputeStreaks(); save();
+    toast(`${MOVEMENTS[mid].short} → ${rung(mid).label}`);
+  }
+  closeModal(); render();
 }
 
 /* ===================== modal + toast ===================== */

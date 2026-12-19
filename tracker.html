@@ -104,7 +104,7 @@ td.num,th.num{text-align:right; font-variant-numeric:tabular-nums;}
 .nav .ico{font-size:1.3rem; line-height:1;}
 
 /* ---- the Floor: one checklist, one complete button ---- */
-.floorrow{display:flex; align-items:flex-start; gap:12px; padding:11px 2px;
+.floorrow{display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px; padding:11px 2px;
   border-top:1px solid var(--line);}
 .floorrow:first-of-type{border-top:0;}
 .floorrow .cbox{width:32px; height:32px; border-radius:9px; border:2px solid var(--line);
@@ -115,6 +115,21 @@ td.num,th.num{text-align:right; font-variant-numeric:tabular-nums;}
 .floorrow .ftext b{display:block; font-weight:600; font-size:.98rem; line-height:1.3;}
 .floorrow .ftext span{display:block; color:var(--faint); font-size:.84rem; line-height:1.35;}
 .floorrow.on .ftext b{color:var(--dim); text-decoration:line-through; text-decoration-color:var(--faint);}
+/* The inline stretch timer sits under its row. .floorrow button turns every
+   button in the row into a full-width text row, so these need their own say. */
+.fl-timer{flex-basis:100%; margin:2px 0 4px 44px;}
+.fl-timer.running{margin-left:0; padding:10px 12px 12px; border-radius:14px;
+  background:var(--panel2); border:1px solid var(--line);}
+.floorrow .fl-timer button{flex:0 0 auto; min-height:40px; padding:8px 14px;
+  text-align:center; background:var(--panel2); border:1px solid var(--line);
+  border-radius:11px; font-size:.86rem; width:auto;}
+.floorrow .fl-timer button[disabled]{opacity:.4;}
+.floorrow .fl-timer.running button{background:var(--panel); flex:1;}
+.fl-phase{font-size:.95rem; font-weight:600; text-align:center; color:var(--accent);}
+.fl-phase.lead{color:var(--blue);}
+.fl-cue{font-size:.84rem; text-align:center; margin-bottom:10px;}
+.fl-controls{gap:8px;}
+.fl-timer .bigtime{margin:6px 0;}
 
 /* ---- bonus work-day counters ---- */
 .bonusgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px;}
@@ -399,7 +414,7 @@ const PROGRAM = {
   title: "Kinetic Chain Program",
   programVersion: "v3 — Winter Consistency Block",
   specVersion: 5,
-  build: "2026-12-02.1",
+  build: "2026-12-19.1",
   blockStart: "2026-11-23",
   blockEnd:   "2027-03-14",
   blockWeeks: 16,
@@ -457,6 +472,7 @@ const PROGRAM = {
         kit:"Mat", steps:[{ reps:8, label:"Transitions" }, { reps:5, label:"Lift-offs left" }, { reps:5, label:"Lift-offs right" }] },
       { id:"fl_hipflexor", name:"Half-kneeling hip flexor stretch, PPT + overhead reach",
         dose:"45 sec per side", cue:"Posterior pelvic tilt first, then reach.",
+        inlineTimer:true,
         kit:"Mat", steps:[{ dur:45, label:"Left" }, { dur:45, label:"Right" }] },
       { id:"fl_cossack", name:"Cossack rock-back",
         dose:"8 per side", cue:"Heel down on the bent leg, chest up.",
@@ -1447,7 +1463,11 @@ async function grabWakeLock(){
 }
 function dropWakeLock(){ try { if (wakeLock){ wakeLock.release(); wakeLock = null; } } catch(e){} }
 document.addEventListener("visibilitychange", ()=>{
-  if (document.visibilityState === "visible" && state && (state.activeSession || holdState)) grabWakeLock();
+  if (document.visibilityState !== "visible" || !state) return;
+  if (state.activeSession || holdState || inlineTimer) grabWakeLock();
+  /* Catch the inline timer up straight away rather than waiting for its next
+     interval, which a backgrounded tab may not have been running. */
+  if (inlineTimer && !inlineTimer.paused) inlineTick();
 });
 
 /* ===================== guided Floor run =====================
@@ -1486,6 +1506,7 @@ let tickHandle = null, lastWarnSec = null, lastPersist = 0;
 function S(){ return state.activeSession; }
 
 function startFloorRun(){
+  if (inlineTimer){ toast("Stop the stretch timer first."); return; }
   ensureAudio();
   const date = todayStr();
   state.activeSession = {
@@ -1618,6 +1639,175 @@ function resumeSession(){
   grabWakeLock(); openSession(); startTick(); save();
 }
 
+/* ===================== inline Floor timer =====================
+   One stretch, timed where it sits on the checklist, without starting the
+   guided run. The guided run is still the way to do the whole Floor
+   hands-free; this is for the single item that is long enough to need a
+   clock and awkward enough to hold a phone during.
+
+   It is deliberately a separate state object from activeSession and
+   holdState. All three would otherwise share lastWarnSec, and two clocks
+   counting into the same variable means neither warns reliably. Only one
+   may run at a time, which the Start buttons enforce in both directions.
+
+   Durations come from the item's own steps, so changing the Floor dose in
+   PROGRAM changes the timer with it. */
+
+const INLINE_LEAD_FIRST = 10;     // get into position
+const INLINE_LEAD_SWITCH = 5;     // change sides
+const INLINE_STALE_SEC = 300;     // past this, do not assume the work happened
+
+let inlineTimer = null, inlineHandle = null, inlineWarnSec = null;
+
+function inlineSideText(label){
+  if (!label) return null;
+  const s = String(label).toLowerCase();
+  return (s === "left" || s === "right") ? `${s} hip (${s} knee down)` : s;
+}
+function buildInlinePhases(item){
+  const work = (item.steps || []).filter(st => st.dur > 0);
+  const out = [];
+  work.forEach((st, i) => {
+    const side = inlineSideText(st.label);
+    out.push({ kind:"lead", dur: i === 0 ? INLINE_LEAD_FIRST : INLINE_LEAD_SWITCH,
+               label: i === 0 ? "Get set" : "Switch sides",
+               next: side });
+    out.push({ kind:"work", dur: st.dur, label: side || item.name });
+  });
+  return out;
+}
+function inlineBusy(){ return !!(state.activeSession || holdState); }
+
+function startInlineTimer(itemId){
+  if (inlineBusy()){ toast("Another timer is already running."); return; }
+  const item = floorItemsFor(todayStr()).find(it => it.id === itemId);
+  if (!item) return;
+  const phases = buildInlinePhases(item);
+  if (!phases.length) return;
+  ensureAudio(); grabWakeLock();
+  inlineTimer = { itemId, phases, idx: 0, endsAt: Date.now() + phases[0].dur*1000,
+                  paused: false, remaining: null };
+  inlineWarnSec = null;
+  startInlineTick();
+  render();
+}
+function startInlineTick(){ stopInlineTick(); inlineHandle = setInterval(inlineTick, 250); }
+function stopInlineTick(){ if (inlineHandle){ clearInterval(inlineHandle); inlineHandle = null; } }
+function inlineLeft(){
+  if (!inlineTimer) return 0;
+  return inlineTimer.paused ? inlineTimer.remaining
+                            : Math.max(0, (inlineTimer.endsAt - Date.now())/1000);
+}
+function inlinePhase(){ return inlineTimer ? inlineTimer.phases[inlineTimer.idx] : null; }
+
+/* Step to the next phase, carrying the clock forward from the boundary that
+   has just passed rather than from now, so a late tick does not stretch the
+   sequence. Returns false once the last phase is done. */
+function inlineAdvance(){
+  const T = inlineTimer;
+  const boundary = T.endsAt;
+  if (T.idx >= T.phases.length - 1){ finishInlineTimer(); return false; }
+  T.idx++;
+  T.endsAt = boundary + T.phases[T.idx].dur*1000;
+  inlineWarnSec = null;
+  return true;
+}
+function inlineTick(){
+  const T = inlineTimer;
+  if (!T){ stopInlineTick(); return; }
+  if (T.paused) return;
+
+  /* Coming back from the background: walk forward through whatever elapsed.
+     A boundary long past is not evidence the stretch happened, so stop there
+     and wait to be told, rather than ticking the row on a guess. */
+  let guard = 0;
+  while (inlineTimer && Date.now() >= inlineTimer.endsAt && guard++ < 64){
+    if ((Date.now() - inlineTimer.endsAt)/1000 > INLINE_STALE_SEC){
+      inlineTimer.paused = true;
+      inlineTimer.remaining = 0;
+      render();
+      toast("Timer paused — the app was away too long to call this done.");
+      return;
+    }
+    cueEnd();
+    if (!inlineAdvance()) return;
+    render();
+  }
+  if (!inlineTimer) return;
+
+  const rem = inlineLeft(), whole = Math.ceil(rem);
+  if (whole !== inlineWarnSec && whole <= 3 && whole >= 1){ inlineWarnSec = whole; cueWarn(); }
+  const el = document.getElementById("inline-clock");
+  if (el){
+    el.textContent = fmtClock(rem);
+    el.classList.toggle("warn3", rem <= 3.5 && rem > 0);
+  }
+}
+function pauseInlineTimer(){
+  const T = inlineTimer; if (!T) return;
+  ensureAudio();
+  if (T.paused){ T.endsAt = Date.now() + T.remaining*1000; T.paused = false; }
+  else { T.remaining = inlineLeft(); T.paused = true; }
+  render();
+}
+function plusInlineTimer(){
+  const T = inlineTimer; if (!T) return;
+  if (T.paused) T.remaining += 15; else T.endsAt += 15000;
+  render();
+}
+function stopInlineTimer(){
+  inlineTimer = null; inlineWarnSec = null;
+  stopInlineTick(); dropWakeLock(); render();
+}
+/* Finishing ticks the row, but never unticks one that was already ticked --
+   toggleFloorItem would do exactly that. Completing the Floor by finishing
+   its last item is the same statement as ticking that item by hand, so it
+   closes the day the same way. */
+function finishInlineTimer(){
+  const id = inlineTimer ? inlineTimer.itemId : null;
+  inlineTimer = null; inlineWarnSec = null;
+  stopInlineTick(); dropWakeLock();
+  if (id){
+    const d = getDay(todayStr(), true);
+    if (!d.floorItems.includes(id)) d.floorItems.push(id);
+    if (floorItemsFor(d.date).every(it => d.floorItems.includes(it.id))) d.floorComplete = true;
+    save();
+  }
+  render();
+  if (id) toast(`${floorItemName(id)} done ✓`);
+}
+function floorItemName(id){
+  const it = PROGRAM.floor.items.concat(PROGRAM.floor.extendedItems).find(x => x.id === id);
+  return it ? it.name.split(",")[0] : "Item";
+}
+function inlineTimerHTML(item){
+  const running = inlineTimer && inlineTimer.itemId === item.id;
+  if (!running){
+    const total = (item.steps||[]).filter(s=>s.dur>0);
+    if (!total.length) return "";
+    const per = total[0].dur;
+    return `<div class="fl-timer">
+      <button class="ghost fl-start" ${inlineBusy()?"disabled":""}
+        onclick="startInlineTimer('${item.id}')">▶ Start ${per} sec per side</button>
+    </div>`;
+  }
+  const ph = inlinePhase(), rem = inlineLeft();
+  const head = ph.kind === "lead"
+    ? `${ph.label}${ph.next ? ` — next: ${esc(ph.next)}` : ""}`
+    : esc(ph.label);
+  return `<div class="fl-timer running">
+    <div class="fl-phase ${ph.kind}">${head}</div>
+    <div class="bigtime ${ph.kind==="lead"?"transition":""} ${rem<=3.5&&rem>0?"warn3":""}"
+         id="inline-clock" style="font-size:clamp(54px,17vw,92px); margin:6px 0;">${fmtClock(rem)}</div>
+    <div class="fl-cue dim">${esc(item.cue)}</div>
+    <div class="row fl-controls">
+      <button class="ghost" onclick="pauseInlineTimer()">${inlineTimer.paused?"Resume":"Pause"}</button>
+      <button class="ghost" onclick="plusInlineTimer()">+15 s</button>
+      <button class="ghost" onclick="stopInlineTimer()">Stop</button>
+    </div>
+  </div>`;
+}
+
 /* ===================== session rendering ===================== */
 function openSession(){ document.getElementById("session").classList.add("open"); renderSession(); }
 function closeSession(){ document.getElementById("session").classList.remove("open"); }
@@ -1678,6 +1868,7 @@ function nextExercise(s){
 /* ===================== isometric hold timer ===================== */
 let holdTimer = null, holdState = null;
 function startHold(mid, side, secs){
+  if (inlineTimer){ toast("Stop the stretch timer first."); return; }
   ensureAudio(); grabWakeLock();
   holdState = { mid, side: side||null, endsAt: Date.now() + secs*1000, total: secs };
   clearInterval(holdTimer);
@@ -2311,7 +2502,7 @@ function floorCardHTML(d){
         <button onclick="toggleFloorItem('${it.id}')">
           <span class="cbox ${on?"on":""}">${on?"✓":""}</span>
           <span class="ftext"><b>${esc(it.name)}</b><span>${esc(it.dose)} · ${esc(it.cue)}</span></span>
-        </button></div>`;
+        </button>${it.inlineTimer ? inlineTimerHTML(it) : ""}</div>`;
     }).join("")}
     <button class="${d.floorComplete?"ghost":"primary"} big-btn" onclick="completeFloor()">
       ${d.floorComplete ? "✓ Floor complete — undo" : "Floor complete"}</button>

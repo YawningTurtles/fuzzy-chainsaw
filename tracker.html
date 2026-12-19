@@ -1041,6 +1041,7 @@ function advance(mid, kneeOk){
   p.step++; p.since = todayStr();
   recomputeStreaks(); save(); closeModal(); render();
   toast(`${m.short} → ${m.ladder[p.step].label} ✓`);
+  offerNextReady();
 }
 function dropRung(mid, reason){
   const p = state.progress[mid], m = MOVEMENTS[mid];
@@ -1054,11 +1055,27 @@ function holdRung(mid){
   state.progress[mid].since = todayStr();
   recomputeStreaks(); save(); closeModal(); render();
   toast("Held at the current rung.");
+  offerNextReady();
 }
+/* A clean morning can make several movements ready at once, and only the
+   first was ever offered -- the rest waited for the banner to be noticed.
+   Deciding one hands straight on to the next. Both answers set `since` to
+   today, so the movement just decided is no longer ready and this ends. */
+function offerNextReady(){
+  const ready = readyMovements();
+  if (!ready.length) return false;
+  offerAdvance(ready[0]);
+  return true;
+}
+/* Setting a rung by hand used to move it with no record, which left a hole
+   in the ladder history and in anything read back from it. */
 function stepTo(mid, i){
   const p = state.progress[mid], m = MOVEMENTS[mid];
-  p.step = Math.min(Math.max(i,0), m.ladder.length-1);
-  p.since = todayStr();
+  const to = Math.min(Math.max(i,0), m.ladder.length-1);
+  if (to !== p.step)
+    p.history.push({ date: todayStr(), from: m.ladder[p.step].label,
+                     to: m.ladder[to].label, manual: true, drop: to < p.step });
+  p.step = to; p.since = todayStr();
   recomputeStreaks(); save(); render();
   toast(`${m.short} set to ${m.ladder[p.step].label}`);
 }
@@ -3250,6 +3267,20 @@ function exportJSON(){
   markExported();
   toast("JSON backup downloaded ✓");
 }
+/* One rendering of a day's sets, used for both the day's own session and
+   any session made up on it. */
+function workLine(date, specs){
+  const d = state.days[date];
+  return specs.map(spec=>{
+    const m = MOVEMENTS[spec.id];
+    const w = (d && d.work ? d.work[spec.id] : null) || { sets: [] };
+    if (!w.sets.length) return `${m.short} none`;
+    const detail = m.kind === "hold"
+      ? w.sets.map(x=>`${x.seconds}s`).join(" ")
+      : w.sets.map(x=>`${x.reps}@${x.rung}/RIR${x.rir}`).join(" ");
+    return `${m.short} ${w.sets.length}/${targetEntries(spec.id, spec.sets, date)} — ${detail}${w.stopped?" STOPPED":""}`;
+  }).join("; ");
+}
 function exportMarkdown(){
   const t = todayStr(), thisMon = mondayStr(new Date());
   let md = `# Kinetic Chain Tracker — Export ${t}\n\n`;
@@ -3287,20 +3318,21 @@ function exportMarkdown(){
       else if (d && d.deferred) work = `deferred (Short on time)`;
       else if (rot.type === "match") work = d && d.match ? `soccer ${d.match.minutes} min, knee ${d.match.painDuring}/10` : "soccer not logged";
       else if (!isStrengthDay(date)) work = "floor day";
-      else work = scheduledMovements(date).map(spec=>{
-        const m = MOVEMENTS[spec.id];
-        const w = (d && d.work[spec.id]) || { sets: [] };
-        if (!w.sets.length) return `${m.short} none`;
-        const detail = m.kind === "hold"
-          ? w.sets.map(s=>`${s.seconds}s`).join(" ")
-          : w.sets.map(s=>`${s.reps}@${s.rung}/RIR${s.rir}`).join(" ");
-        return `${m.short} ${w.sets.length}/${targetEntries(spec.id, spec.sets, date)} — ${detail}${w.stopped?" STOPPED":""}`;
-      }).join("; ");
+      else work = workLine(date, scheduledMovements(date));
       if (d && d.noMatch) work += `; NO MATCH this week`;
       if (d && d.cardio) work += `; ${d.cardio.type === "game_speed" ? "game-speed prep" : "aerobic"} ${d.cardio.minutes} min${d.cardio.modality?` (${d.cardio.modality})`:""}${d.cardio.rpe!=null?` RPE ${d.cardio.rpe}`:""}${d.cardio.pain?` knee ${d.cardio.pain}/10`:""}`;
-      if (d && d.makeup) work += `; MAKE-UP of ${d.makeup.from}`;
+      /* A make-up lands on a Floor day, which used to print as "floor day"
+         with the session it carried left out of the report entirely. */
+      if (d && d.makeup){
+        const carried = workLine(date, makeupMovements(d.makeup.from));
+        work += `; MAKE-UP of ${d.makeup.from}${carried ? " — " + carried : ""}`;
+      }
       if (d && d.reentry) work += `; re-entry after ${d.reentry.gap}d`;
-      md += `| ${date} | ${DOW[rot.day]} | ${work} | ${floor} | ${bonus} | ${chk ? chk.score+"/10" : "—"} |\n`;
+      const chkTxt = chk ? [`${chk.score}/10`,
+        chk.achilles != null ? `Achilles ${chk.achilles}/10` : null,
+        chk.hamstring != null ? `hamstring ${chk.hamstring}/10` : null]
+        .filter(Boolean).join(", ") : "—";
+      md += `| ${date} | ${DOW[rot.day]} | ${work} | ${floor} | ${bonus} | ${chkTxt} |\n`;
     }
     md += `\n`;
   }
@@ -3393,13 +3425,24 @@ function editableDay(date){
 /* The rung in force on a past date: start at today's step and undo every
    ladder change recorded after it. Only needed when a day has no logged set
    to read the rung off; a manual stepTo writes no history, so clamp. */
+/* Walk the ladder history back to where it stood on a date. A change set by
+   hand can cross several rungs at once, so undoing one means returning to
+   the rung it came from rather than stepping once; entries old enough to
+   predate the labels fall back to a single step. */
 function rungIndexOn(mid, date){
-  const p = state.progress[mid];
+  const p = state.progress[mid], L = MOVEMENTS[mid].ladder;
+  const idxOf = label => L.findIndex(x => normRung(x.label) === normRung(label));
   let step = p ? p.step : 0;
-  (p && p.history ? p.history : []).forEach(h=>{
-    if (h.date > date) step += h.drop ? 1 : -1;
-  });
-  return Math.min(Math.max(step, 0), MOVEMENTS[mid].ladder.length-1);
+  const hist = (p && p.history ? p.history : []).slice()
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  for (let k = hist.length - 1; k >= 0; k--){
+    const h = hist[k];
+    if (!(h.date > date)) break;
+    const from = idxOf(h.from);
+    if (from >= 0) step = from;
+    else step += h.drop ? 1 : -1;
+  }
+  return Math.min(Math.max(step, 0), L.length-1);
 }
 function editRungIndex(mid, date){
   const i = performedRungIndex(mid, date);

@@ -547,7 +547,10 @@ const PROGRAM = {
   /* Carried over from the handoff spec so the first assessment has something
      to move against. Marked as seeded, and deletable on the Data tab. */
   seedAssessment: { date:"2026-10-31", source:"v3 spec handoff",
-    values:{ ktw_l:7.5, ktw_r:8, cossack_depth:"yes", hop_l:43, hop_r:35, pain_match:0, pain_24h:1 } },
+    /* hop_l was recorded as 43 and corrected to 34 on 19 Dec 2026: left
+       against right kept the ratio plausible, so the typo stood for seven
+       weeks. See the drop-against-last-value flag in assessFlags(). */
+    values:{ ktw_l:7.5, ktw_r:8, cossack_depth:"yes", hop_l:34, hop_r:35, pain_match:0, pain_24h:1 } },
 
   /* ---------- morning flow ---------- */
   morning: [

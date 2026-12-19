@@ -37,7 +37,7 @@ No current knee pain. Sunday league is over. Wednesday soccer only through mid-M
 
 | Day | Session | Target time |
 |-----|---------|-------------|
-| Mon | Floor + Strength A (Lower) | 10 + 25 min |
+| Mon | Floor + Strength A (Lower) | 10 + 25 min, 10 + 28 min from Dec 28 |
 | Tue | Floor | 10 min |
 | Wed | Floor (morning) + Soccer (evening) | 10 min |
 | Thu | Floor + Strength B (Upper + Core) | 10 + 20 min |
@@ -48,6 +48,7 @@ No current knee pain. Sunday league is over. Wednesday soccer only through mid-M
 Rules:
 - No loaded lower-body work on Thursday (day after soccer).
 - Strength A and C both train single-leg knee-dominant and hinge patterns, so each lower-body pattern gets 2 exposures per week.
+- From Mon Dec 28 Strength A ends with a low-dose Nordic set, which is the second weekly hamstring exposure. Monday Dec 21 is skipped on purpose: all four Strength A lifts move up a rung that day, and a new exercise does not belong on top of that.
 
 ---
 
@@ -62,6 +63,8 @@ Done every day, in order, no rest between items. Shown in the app as one checkli
 | 3 | 90/90 active transitions, no hands + end-range lift-offs | 8 transitions, then 5 lift-offs per side | Tall spine, lift back knee from floor at end range | Mat |
 | 4 | Half-kneeling hip flexor stretch with PPT + overhead reach | 45 sec per side | Posterior pelvic tilt first, then reach | Mat |
 | 5 | Cossack rock-back | 8 per side | Heel down on the bent leg, chest up | Mat |
+
+Item 4 has its own timer on the checklist: one tap runs 10 sec to get set, 45 sec on the left, 5 sec to switch and 45 sec on the right, with audio cues, and ticks the row at the end. It is separate from the guided run in section 11, and only one of the two can run at a time.
 
 **Saturday extended floor (15 min):** items 1 to 5, plus foam roll quads/rectus femoris 60 sec per side and adductors/lateral hip 60 sec per side.
 
@@ -80,22 +83,35 @@ Default effort: RIR 2 on every working set. Rest 60 to 90 sec between sets, or s
 | `bss` | Bulgarian split squat | 3 x 8/side | 3-1-1 | 10 lb/hand | Knee over 2nd toe, no medial collapse |
 | `db_rdl` | DB Romanian deadlift | 3 x 8 | 3-0-1 | 25 lb/hand | Hips back, neutral spine |
 | `copenhagen` | Copenhagen plank, short lever (knee on bench) | 2 x 6/side | 3 sec eccentric | Bodyweight | Hips stacked, body straight |
-| `sl_calf` | Single-leg calf raise | 2 x 12/side | 2-1-2 | Bodyweight | Full range, push through big toe |
+| `sl_calf` | Single-leg calf raise, off a step | 2 x 12/side | 2-1-2, 1 sec pause at the bottom | Bodyweight | Full heel drop below the step, no bounce, rise through the big toe |
+| `nordic` | Nordic curl (from Mon Dec 28, after both supersets) | 2 x 4 | Slowest possible lowering | Follows Saturday | Hips extended, lower as one unit |
 
-Superset pairs: `bss` + `copenhagen`, then `db_rdl` + `sl_calf`.
+Superset pairs: `bss` + `copenhagen`, then `db_rdl` + `sl_calf`. The Nordic set is a finisher, not part of a superset.
+
+`sl_calf` load: one dumbbell, in the hand on the working-leg side, other hand on the wall for balance. This is a note on the movement, not part of a rung label — the rungs are plain loads and logged sets are matched back to them by label.
+
+Monday Nordic rules:
+- The rung is whatever was performed in the most recent Saturday session, or its Sunday make-up. If the live rung is lower because of a drop, the lower one is used.
+- Monday never counts toward a Nordic advance and never breaks the streak. Only Saturday does. A 2 x 4 judged against the 2 x 5 prescription would fail every week.
+- The safety rules still apply: a sharp set, or a knee check of 3 or more the next morning, drops a rung.
+- It is optional for completion. Skipping it still completes Strength A, still counts toward the weekly win, and raises no "logged short" banner.
+- It is not carried into a Tuesday make-up, that being the day before soccer.
+- See section 5 for the Wednesday hamstring check that can park it.
 
 ### Strength B: Upper + Core (Thursday, 20 min)
 
 | Movement ID | Exercise | Sets x Reps | Tempo | Start load | Cue |
 |-------------|----------|-------------|-------|------------|-----|
 | `pullup` | Pull-up | 3 x (max minus 2) | 2-0-1 | Bodyweight | Full hang to chin over bar |
-| `db_pullover` | DB pullover | 3 x 10 | 3-0-1 | 25 lb | Ribs down, low back flat on bench |
+| `db_pullover` | DB pullover (one dumbbell, held in both hands) | 3 x 10 | 3-0-1 | 25 lb | Ribs down, low back flat on bench |
 | `deadbug` | Dead bug with band | 3 x 8/side | Slow | Band | Low back pressed into floor |
 | `plank_ppt` | Plank with posterior pelvic tilt | 3 x 40 sec | Hold | Bodyweight | Squeeze glutes, tuck pelvis |
 
 Superset pairs: `pullup` + `deadbug`, then `db_pullover` + `plank_ppt`.
 
 If max pull-ups are 3 or fewer, use 3 x 3 with a 3-sec eccentric (jump to top, lower slowly) and log rung "Eccentric".
+
+The pull-up card shows the target as a number once a max has been measured: at a max of 8, "max minus 2" reads 3 x 6 and prefills 6. It stays a target and not a requirement — stop the set at RIR 2 even if that is short of it, and such a set still qualifies for an advance.
 
 ### Strength C: Lower (Saturday, 25 min)
 
@@ -130,6 +146,7 @@ Rules:
 - Elbow or front-of-shoulder pain: app shows "Rest bonus sets 3 days" and hides the bonus buttons for 3 days.
 - `pushup_max` is retested at each assessment (section 10). The app recalculates the 50% set size from it.
 - `pullup_bonus` switches from eccentrics to 50% sets automatically when `pullup_max` at an assessment is 4 or more.
+- `pushup_bonus` moves at each assessment after the first: if the new max raises the 50% dose, take the new reps at 1-0-1; if the dose is unchanged, move to 3-0-1 at the same reps; if the dose falls, take the lower reps at 1-0-1. Without this the rung never moved at all, because a bigger max only ever made the sets longer.
 
 UI:
 - Home screen shows two large one-tap counters ("+1 pull-up set", "+1 push-up set") with today's count and this week's total.
@@ -179,6 +196,10 @@ Per movement, using the existing `progress[movement].step / streak / history` st
 2. **Hold** if any set falls below RIR 2, or reps are missed.
 3. **Drop one rung** if pain check is 3 or higher the next morning, or any set is logged with `sharp: true`.
 4. Every advance needs a knee-tracking check (knee over 2nd toe, no medial collapse) on single-leg lower movements: `bss`, `cossack`, `sl_calf`.
+5. The morning after any day with `sl_calf` sets logged, the check also asks for Achilles or calf stiffness, 0 to 10. A 3 or more drops `sl_calf` one rung and nothing else. Working off a step loads the tendon through a range the knee score says nothing about. One morning is one step back: if the knee score has already dropped `sl_calf`, this does not drop it again.
+6. Monday Nordic sessions never count toward an advance and never break the streak (section 4). On the Wednesday after a Monday with Nordic sets logged, the check also asks for hamstring soreness, 0 to 10 — the cost of a Nordic shows up about 48 hours later, not the next morning. A 3 or more parks Monday Nordics for 14 days from that Wednesday, which the Monday card says plainly, and they return on their own.
+
+On mornings that carry an extra question the knee tap selects a score rather than submitting, with one Save button for everything. Every other morning stays a single tap. The extra answers are stored as optional `achilles` and `hamstring` fields on that morning's `painChecks` entry; a missing value means "not asked" and never triggers a drop.
 
 Rung ladders:
 
@@ -259,14 +280,17 @@ Do not show a daily streak counter.
 |-----|------|---------------------|
 | `ktw_l`, `ktw_r` | Knee-to-wall, inches | 7.5 / 8 |
 | `cossack_depth` | Full depth with heel down (yes/no) | yes |
-| `hop_l`, `hop_r` | Single-leg hop test | 43 / 35 |
+| `hop_l`, `hop_r` | Single-leg hop test | 34 / 35 |
 | `pullup_max` | Max strict pull-ups, one set | new |
 | `pushup_max` | Max push-ups, one set, full range | new (test once before week 1 to set the starting dose) |
 | `pain_match`, `pain_24h` | Pain during match and at 24 hours (0 to 10) | 0 / 1 |
 
 Flag in the UI:
 - `ktw` asymmetry greater than 2 cm (0.8 in)
-- Hop asymmetry greater than 10% (currently right is about 19% below left)
+- Hop asymmetry greater than 10% between left and right
+- Either hop more than 10% below its own previous recorded value, worded with both numbers and a suggestion to re-measure. Left against right only catches a change that lands on one side, so a number typed wrong keeps the ratio intact and passes silently.
+
+A saved assessment can be edited: the same form opens prefilled and saves over the entry, keeping its date, id and week. The max-driven rules (section 4a) re-run only when the entry being edited is the one those rules would read, so correcting an old score cannot re-derive today's doses from a superseded max.
 
 ---
 
@@ -294,6 +318,14 @@ Flag in the UI:
 - Per-day `cardio` field (object or null) using the logging shape in section 4b. Any `run` data from the previous block migrates into it.
 - The Wednesday match card has a "No match this week" button. Tapping it swaps Wednesday to Easy Aerobic and flags that week's Sunday as Game-Speed Prep.
 - Days since the last logged match are tracked. At 14+ days the Sunday card shows Game-Speed Prep as required, and a banner says so on other days.
+- Storage stays at `v: 5`. Everything below is additive, with a default when absent, so a save written before any of it loads unchanged.
+- Optional `achilles` and `hamstring` numbers on a `painChecks` entry. Absent means the question was not asked.
+- `mondayNordicPause`, either absent or `{ from, until, score }`, parking the Monday Nordic between those dates.
+- `loadNote` on a movement: how the weight is held, kept out of the rung labels because logged sets are matched back to the ladder by label.
+- `fromMax` and `maxKey` on a rung, turning "max minus 2" into a real number once a max exists. The dose carries `repsAreTarget` so the progression gate stays lenient.
+- A rotation entry may carry `from`, `optional`, `secondary`, `noMakeup`, `pauseField` and its own `reps`. The rotation array has no history of its own, so a bare entry applies to every matching day that has ever been logged: adding Monday's Nordic without a start date drops all four finished weeks of the block from 3/3 to 2/3 strength and flags completed Mondays as logged short. Every read of what is scheduled on a date goes through one resolver that honours these — completion, make-ups, re-entry, the day editor, the Week view, the report and the banner.
+- `manual: true` on a `progress.history` entry written by setting a rung by hand. Reading the ladder back to a past date returns to the rung an entry came from rather than assuming one step, since a manual change can cross several. No entry has been invented for the Nordic change on Dec 13, which was made before this existed.
+- An `inlineTimer` flag on a Floor item gives that row its own clock, with durations read from the item's own `steps`.
 - Kept: next-morning pain check prompt, JSON export/import, sound/vibrate settings, markdown export for review.
 - No network requests, no external libraries, single HTML file.
 
@@ -307,4 +339,10 @@ Flag in the UI:
 - **A logged set resolves to a ladder position, not to a label string.** Renaming the RDL ladder to "per hand" would otherwise have stopped recognising sets already logged as "25 lb" and silently zeroed a live streak. Matching normalises the label first, then falls back to the load the set carried, which survives any rewording.
 - **A past day is judged at the rung its sets were performed at, never at the live one.** Completeness was measured against whatever rung the ladder sat on at the time of asking, so advancing rewrote history: Copenhagen banked at 2x6 on Monday 30 Nov and advanced to 3x8 on the Tuesday, and that finished Monday immediately re-read as "2 of 3 sets", fell back to incomplete and took the week's strength count down with it. A day with logged sets now resolves its own rung from those sets; today keeps the live rung, because a mid-session safety drop is meant to change the dose that remains.
 - **A day already past can be corrected for 21 days.** Section 7's make-up slot covers a session that was not done. This covers one that was done and not fully recorded: a set left off, an RIR a digit out, a knee score that should have read higher. Added sets land at the rung in force on that day — read from its own sets, or reconstructed from the ladder history when it has none — and are flagged `backfilled`, with amended values flagged `amended`, so the export can tell them from sets logged at the bar. An edit never moves the ladder by itself: streaks recompute, and a sharp set typed in afterwards is put as a question rather than applied, because the rung may have travelled since. The Today screen names any trained-but-short session rather than waiting to be found, which is how the Monday above surfaced at all.
+- **A schedule change must not be retroactive.** The rotation is a plain array, so an entry added to it applies to every matching day in the record. Checked against the December export, adding Monday's Nordic the obvious way took four winning weeks down to 2/3 strength each and started flagging finished Mondays as short. Entries therefore carry their own start date and rules, and nothing reads the array directly.
+- **A second weekly exposure is not a second test of the rung.** Monday's Nordic is a lower dose at Saturday's rung. Judged as a session it fails the prescription every time and resets the streak, so it is excluded from the sessions that count — while the safety rules, which are about the body rather than the ladder, still apply to it in full.
+- **The right question is not always about the knee.** A calf raise off a step loads the Achilles, and a Nordic shows up as hamstring soreness two days later. Both get their own question on the morning that can actually answer it, rather than being inferred from a knee score that would read 0.
+- **One morning is one step back.** Two rules can point at the same movement on the same morning; acting on both would cost two rungs for one night's sleep.
+- **A measured target is not a gate.** Showing "3 x 6" instead of "3 x max−2" makes the card usable, but the pull-up rung exists to stop at RIR 2, which is usually short of the number. The dose marks the figure as a target so the progression gate stays exactly as lenient as it was.
+- **Comparing a measure only against its pair hides a typo.** The hop test flagged left against right, so a 43 written for a 34 kept the ratio plausible and stood for seven weeks. Each side is now also measured against its own last value, and a saved assessment can be corrected.
 - **The game-speed rule can only count matches that were logged.** At the time of writing, one match had been logged since September while Wednesday soccer continued, so the rule read as permanently overdue. The card says plainly that it counts logged matches only, and offers to enter a past match on its own Wednesday rather than silently on today's date.

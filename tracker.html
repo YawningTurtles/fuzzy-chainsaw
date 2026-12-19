@@ -423,6 +423,15 @@ const PROGRAM = {
   advancePainMax: 1,       // next-morning check must be 0 or 1 to bank a session
   dropPainMin: 3,          // next-morning check at or above this drops a rung
 
+  /* Some mornings carry a second question. Knee pain the next morning is the
+     wrong instrument for a hamstring: the cost of a Nordic shows up as
+     soreness about 48 hours later, which is why that one is asked on the
+     Wednesday rather than the Tuesday. */
+  checks: {
+    hamstringPauseMin: 3,    // Wednesday soreness that parks Monday's Nordics
+    nordicPauseDays: 14
+  },
+
   /* A week is a win on these two counts. Deliberately not a daily streak:
      the previous block died when one missed day read as a broken run. */
   win: { floorDays: 5, strengthSessions: 2 },
@@ -431,8 +440,18 @@ const PROGRAM = {
   rotation: [
     { day:0, type:"floor",      label:"Floor", est:"10 min + optional aerobic", movements:[] },
     { day:1, type:"strength_a", label:"Strength A — Lower", est:"10 + 25 min",
+      estFrom:[{ from:"2026-12-28", est:"10 + 28 min" }],
       movements:[{ id:"bss", sets:3 }, { id:"copenhagen", sets:2 },
-                 { id:"db_rdl", sets:3 }, { id:"sl_calf", sets:2 }],
+                 { id:"db_rdl", sets:3 }, { id:"sl_calf", sets:2 },
+                 /* A second weekly Nordic exposure at a low dose, after both
+                    supersets. It carries a start date because the rotation has
+                    no history of its own: read plainly, it would apply to every
+                    Monday ever logged and drop four finished weeks from 3/3 to
+                    2/3. Saturday stays the session that moves the rung. */
+                 { id:"nordic", sets:2, reps:4, from:"2026-12-28",
+                   optional:true, secondary:true, noMakeup:true,
+                   pauseField:"mondayNordicPause",
+                   note:"Second exposure this week. The rung follows Saturday, this never moves it, and skipping it still completes Strength A." }],
       supersets:[["bss","copenhagen"],["db_rdl","sl_calf"]] },
     { day:2, type:"floor",      label:"Floor", est:"10 min", movements:[] },
     { day:3, type:"match",      label:"Soccer — 7-a-side", est:"10 min + evening match",
@@ -627,6 +646,7 @@ function defaultState(){
     baseline: 0,
     assessments: [],
     bonusRestUntil: null,     // set when elbow/shoulder pain is reported
+    mondayNordicPause: null,  // {from, until} after hamstring soreness
     needPushupMax: false,     // one-off prompt after migration
     logs: [],
     lastExport: null,
@@ -639,7 +659,7 @@ function blankDay(date){
   return {
     date,
     type: rot.type,
-    movements: rot.movements.map(m=>m.id),
+    movements: scheduledMovements(date).map(m=>m.id),
     work: {},
     floorComplete: false,
     floorItems: [],      // ids of ticked Floor items
@@ -657,6 +677,14 @@ function blankDay(date){
 function rotationFor(dateOrDow){
   const dow = typeof dateOrDow === "number" ? dateOrDow : dowOf(dateOrDow);
   return PROGRAM.rotation[dow];
+}
+/* A session that grows on a date needs its time estimate to grow with it,
+   without rewriting what the estimate was on an earlier day. */
+function estimateFor(date){
+  const rot = rotationFor(date);
+  let est = rot.est;
+  (rot.estFrom || []).forEach(e => { if (date >= e.from) est = e.est; });
+  return est;
 }
 function isStrengthDay(dateOrDow){ return rotationFor(dateOrDow).type.indexOf("strength") === 0; }
 function getDay(date, create){
@@ -860,20 +888,28 @@ function performedRungIndex(mid, date){
   return i >= 0 ? i : null;
 }
 function judgeRungIndex(mid, date){
-  if (!date || date === todayStr()) return null;
-  return performedRungIndex(mid, date);
+  if (!date) return null;
+  const performed = date === todayStr() ? null : performedRungIndex(mid, date);
+  if (performed != null) return performed;
+  return isSecondarySession(mid, date) ? secondaryRungIndex(mid, date) : null;
 }
 function doseFor(mid, baseSets, date, rungIdx){
   const m = MOVEMENTS[mid];
   const r = rungAt(mid, rungIdx !== undefined ? rungIdx : judgeRungIndex(mid, date));
+  /* A schedule entry may set the dose for its own day: Monday's Nordic is
+     2x4 where Saturday's is 2x5 at the same rung. The rung chooses the
+     variation, the schedule chooses how much of it. */
+  const sp = date ? specFor(date, mid) : null;
   let sets = r.sets != null ? r.sets : baseSets;
   const cut = setCutToday(date);
   if (cut) sets = Math.max(1, sets - cut);
   return {
     sets,
-    reps: r.reps != null ? r.reps : m.reps,
-    hold: r.hold != null ? r.hold : m.hold,
-    label: r.label, num: r.num || 0, rungIndex: r.i, top: r.top
+    reps: sp && sp.reps != null ? sp.reps : (r.reps != null ? r.reps : m.reps),
+    hold: sp && sp.hold != null ? sp.hold : (r.hold != null ? r.hold : m.hold),
+    label: r.label, num: r.num || 0, rungIndex: r.i, top: r.top,
+    secondary: !!(sp && sp.secondary), optional: !!(sp && sp.optional),
+    note: sp && sp.note ? sp.note : null
   };
 }
 /* Rep movements log one entry per set; per-side holds log one per side. */
@@ -918,9 +954,12 @@ function sessionOutcome(date, mid){
   if (chk.score <= PROGRAM.advancePainMax) return "banked";
   return "broken";   // a 2 is neither a drop nor a bank; the consecutive run ends
 }
+/* Only sessions that are judged for progression. A second weekly exposure at
+   a lower dose is deliberately left out: 2x4 measured against a 2x5
+   prescription never qualifies, which would reset the streak every Monday. */
 function sessionDatesFor(mid){
   return Object.keys(state.days)
-    .filter(dt => (state.days[dt].work[mid]||{sets:[]}).sets.length)
+    .filter(dt => (state.days[dt].work[mid]||{sets:[]}).sets.length && !isSecondarySession(mid, dt))
     .sort();
 }
 /* Only sessions performed AT the current rung count toward leaving it. The
@@ -1078,8 +1117,7 @@ function lastPerformedStep(mid){
   return null;
 }
 function reentryStepBacks(date){
-  const rot = rotationFor(date || todayStr());
-  return rot.movements.map(spec=>{
+  return scheduledMovements(date || todayStr()).map(spec=>{
     const p = lastPerformedStep(spec.id);
     return p && p.i < rung(spec.id).i ? Object.assign({ mid: spec.id }, p) : null;
   }).filter(Boolean);
@@ -1106,7 +1144,7 @@ function applyReentry(date){
   if (!rule.setCut && !rule.rungDrop) return;
   const dropped = [];
   if (rule.rungDrop){
-    rotationFor(date).movements.forEach(spec=>{
+    scheduledMovements(date).forEach(spec=>{
       if (dropRung(spec.id, `${gap}-day gap`)) dropped.push(MOVEMENTS[spec.id].short);
     });
   }
@@ -1144,26 +1182,89 @@ function checkDue(){
   if (state.painChecks.some(c=>c.date === t)) return false;
   return Object.keys(state.days).some(k => k < t);
 }
-function askCheck(){
-  const t = todayStr(), info = attributionFor(t);
-  showModal(`<h2>24-hour check</h2>
-    <p style="margin:0;"><b>Right knee this morning, 0 to 10.</b></p>
-    <p class="faint" style="margin:6px 0 0;">Attributed to ${esc(fmtDate(info.forDate))} — <b>${esc(info.attribution)}</b>${info.movements.length ? " (" + info.movements.map(m=>MOVEMENTS[m].short).join(", ") + ")" : ""}. A 0 or 1 banks yesterday's session toward its next rung; a 3 or more steps it back down.</p>
-    <div class="painscale">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>
-      `<button class="${v>=PROGRAM.dropPainMin?"hot":""}" onclick="answerCheck(${v})">${v}</button>`).join("")}</div>
-    <button class="ghost big-btn" onclick="closeModal()">Ask me later today</button>`);
+/* ---------- the morning check ----------
+   Most mornings are a single tap on the knee score and done. A morning that
+   carries a second question cannot work that way: submitting on the first tap
+   would throw the rest away. So on those mornings the knee tap selects, and
+   one Save button commits the lot. */
+let checkDraft = null;
+
+function loggedWork(mid, date){
+  const d = state.days[date], w = d && d.work ? d.work[mid] : null;
+  return !!(w && w.sets && w.sets.length);
+}
+/* `target` is the day being scored, not the morning it is asked on. */
+function extraCheckQuestions(target){
+  const out = [];
+  const checkDate = addDays(target, 1);
+  if (dowOf(checkDate) === 3 && loggedWork("nordic", mondayOf(checkDate)))
+    out.push({ id:"hamstring", hot: PROGRAM.checks.hamstringPauseMin,
+               label:"Hamstring soreness, 0 to 10",
+               hint:`A ${PROGRAM.checks.hamstringPauseMin} or more parks Monday's Nordics for ${PROGRAM.checks.nordicPauseDays} days.` });
+  return out;
+}
+function askCheck(){ openCheckForm(addDays(todayStr(), -1), false); }
+function openCheckForm(target, backfill){
+  checkDraft = { target, backfill, score:null };
+  extraCheckQuestions(target).forEach(q => { checkDraft[q.id] = null; });
+  showModal(checkFormHTML());
+}
+function setCheckValue(key, v){
+  if (!checkDraft) return;
+  checkDraft[key] = v;
+  ensureAudio(); beep(v >= PROGRAM.dropPainMin ? 400 : 880, .08); buzz(25);
+  if (key === "score" && !extraCheckQuestions(checkDraft.target).length){ submitCheck(); return; }
+  showModal(checkFormHTML());
+}
+function scaleHTML(key, sel, hot){
+  return `<div class="painscale">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>
+    `<button class="${sel===v?"sel":""} ${hot!=null&&v>=hot?"hot":""}" onclick="setCheckValue('${key}',${v})">${v}</button>`).join("")}</div>`;
+}
+function checkFormHTML(){
+  const c = checkDraft, info = attributionFor(addDays(c.target, 1));
+  const extras = extraCheckQuestions(c.target);
+  const head = c.backfill
+    ? `<h2>Morning after ${esc(fmtDate(c.target))}</h2>
+       <p class="dim" style="margin:0;">This session is waiting on a check before it can count toward a rung.</p>`
+    : `<h2>24-hour check</h2>`;
+  return `${head}
+    <p style="margin:12px 0 0;"><b>Right knee this morning, 0 to 10.</b></p>
+    <p class="faint" style="margin:6px 0 0;">Attributed to ${esc(fmtDate(info.forDate))} — <b>${esc(info.attribution)}</b>${info.movements.length ? " (" + info.movements.map(m=>MOVEMENTS[m].short).join(", ") + ")" : ""}. A 0 or 1 banks it toward its next rung; a ${PROGRAM.dropPainMin} or more steps it back down.</p>
+    ${scaleHTML("score", c.score, PROGRAM.dropPainMin)}
+    ${extras.map(q=>`
+      <p style="margin:18px 0 0;"><b>${esc(q.label)}</b></p>
+      <p class="faint" style="margin:6px 0 0;">${esc(q.hint)}</p>
+      ${scaleHTML(q.id, c[q.id], q.hot)}`).join("")}
+    ${extras.length ? `<div class="yn">
+        <button class="primary" ${c.score==null?'style="opacity:.45"':""} onclick="submitCheck()">Save ✓</button>
+        <button class="ghost" onclick="closeModal()">Later</button></div>`
+      : `<button class="ghost big-btn" onclick="closeModal()">Ask me later today</button>`}`;
+}
+function submitCheck(){
+  const c = checkDraft;
+  if (!c) return;
+  if (c.score == null){ toast("Tap a knee score first."); buzz(80); return; }
+  const extras = {};
+  extraCheckQuestions(c.target).forEach(q => { if (c[q.id] != null) extras[q.id] = c[q.id]; });
+  answerCheck(c.score, c.backfill ? c.target : null, extras);
+  checkDraft = null;
 }
 /* forDate lets a missed check be backfilled for an older day. */
-function answerCheck(score, forDate){
+/* Extra answers are stored as optional fields. A check written before they
+   existed simply has none, and a missing value is "not asked" — it never
+   triggers anything. */
+function answerCheck(score, forDate, extras){
   const t = todayStr();
   const target = forDate || addDays(t, -1);
   const info = attributionFor(addDays(target, 1));
-  state.painChecks = state.painChecks.filter(c => c.forDate !== target);
-  state.painChecks.push({
+  const entry = {
     date: forDate ? addDays(target,1) : t, score, baseline: state.baseline,
     attribution: info.attribution, movements: info.movements, forDate: target,
     backfilled: !!forDate
-  });
+  };
+  Object.keys(extras || {}).forEach(k => { if (extras[k] != null) entry[k] = extras[k]; });
+  state.painChecks = state.painChecks.filter(c => c.forDate !== target);
+  state.painChecks.push(entry);
   state.painChecks.sort((a,b)=>a.forDate.localeCompare(b.forDate));
 
   const dropped = [];
@@ -1173,7 +1274,15 @@ function answerCheck(score, forDate){
         dropped.push(MOVEMENTS[mid].short);
     });
   }
+  const notes = [];
+  if (entry.hamstring != null && entry.hamstring >= PROGRAM.checks.hamstringPauseMin){
+    const from = entry.date;
+    state.mondayNordicPause = { from, until: addDays(from, PROGRAM.checks.nordicPauseDays),
+                                score: entry.hamstring };
+    notes.push(`Monday Nordics are parked until ${fmtShort(state.mondayNordicPause.until)}.`);
+  }
   recomputeStreaks(); save(); closeModal();
+  if (notes.length && !dropped.length) toast(notes.join(" "));
 
   if (dropped.length){
     showModal(`<h2 style="color:var(--amber)">Rung dropped</h2>
@@ -1187,13 +1296,7 @@ function answerCheck(score, forDate){
   render();
   toast(score <= PROGRAM.advancePainMax ? "Check logged — session banked ✓" : `Check logged — ${score}/10`);
 }
-function backfillCheck(date){
-  showModal(`<h2>Morning after ${esc(fmtDate(date))}</h2>
-    <p class="dim" style="margin:0;">This session is waiting on a check before it can count toward a rung. What was the knee like the next morning?</p>
-    <div class="painscale">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>
-      `<button class="${v>=PROGRAM.dropPainMin?"hot":""}" onclick="answerCheck(${v},'${date}')">${v}</button>`).join("")}</div>
-    <button class="ghost big-btn" onclick="closeModal()">Cancel</button>`);
-}
+function backfillCheck(date){ openCheckForm(date, true); }
 
 /* ===================== weekly win =====================
    Section 9. Floor on 5 of 7 days and 2 of 3 strength sessions. No daily
@@ -1207,7 +1310,7 @@ function movementComplete(d, mid, baseSets){
 function sessionCompleteOn(date, rot){
   const d = state.days[date];
   if (!d) return false;
-  return rot.movements.every(spec => movementComplete(d, spec.id, spec.sets));
+  return requiredMovements(date).every(spec => movementComplete(d, spec.id, spec.sets));
 }
 /* A session counts whether it happened on its own day or in its make-up slot. */
 function strengthSessionDone(sessionDate){
@@ -1911,8 +2014,11 @@ let restUntil = null, restFor = null;
    now half of what moves a rung. */
 function draftFor(mid){
   if (!setDraft[mid]){
-    const spec = specFor(todayStr(), mid);
-    const dose = doseFor(mid, spec ? spec.sets : 3);
+    const t = todayStr();
+    const spec = specFor(t, mid);
+    /* With no date the dose falls back to the movement default, so a day that
+       states its own reps — Monday's Nordic at 4 — prefilled the wrong number. */
+    const dose = doseFor(mid, spec ? spec.sets : 3, t);
     setDraft[mid] = { reps: dose.reps || 0, rir: null, pain: 0, sharp: false };
   }
   return setDraft[mid];
@@ -1937,17 +2043,70 @@ function toggleSharp(mid){
   ensureAudio(); beep(d.sharp ? 400 : 880, .1); buzz(40);
   render();
 }
-/* Today's rotation, or the make-up block layered on top of it. */
+/* ---------- what is scheduled on a given date ----------
+   The rotation is a plain array with no history, so reading it directly
+   makes every schedule change retroactive. Adding Monday's Nordic that way
+   rewrites finished weeks: all four weeks of the block fall from 3/3 to 2/3
+   strength and completed Mondays start reading as logged short. So an entry
+   may carry its own dates and rules, and every read goes through here.
+
+     from        first date the entry is scheduled at all
+     optional    never required for a session to count as complete
+     secondary   a second weekly exposure, never judged for progression
+     noMakeup    not carried into the next day's make-up slot
+     pauseField  a state field holding {from, until} that hides it for a while
+     reps        a dose for this day, overriding the movement default        */
+function entryStarted(sp, date){ return !sp.from || date >= sp.from; }
+function entryPaused(sp, date){
+  if (!sp.pauseField || !state) return false;
+  const p = state[sp.pauseField];
+  return !!(p && p.from && p.until && date >= p.from && date < p.until);
+}
+function entryLogged(sp, date){
+  const d = state && state.days ? state.days[date] : null;
+  const w = d && d.work ? d.work[sp.id] : null;
+  return !!(w && w.sets && w.sets.length);
+}
+/* On the card, in the Week view and in the report. An entry that has not
+   started, or is paused, still shows where work was logged against it:
+   hiding logged sets would be a worse lie than showing an off-schedule row. */
+function scheduledMovements(date){
+  return (rotationFor(date).movements || [])
+    .filter(sp => entryLogged(sp, date) || (entryStarted(sp, date) && !entryPaused(sp, date)));
+}
+/* What a session must contain to count as done. */
+function requiredMovements(date){
+  return scheduledMovements(date).filter(sp => !sp.optional);
+}
+/* What the next day's make-up slot carries. */
+function makeupMovements(fromDate){
+  return scheduledMovements(fromDate).filter(sp => !sp.noMakeup);
+}
+/* The entry governing one movement on one date, pause or no pause: its dose
+   and whether it is secondary must not change because it is off today's card. */
 function specFor(date, mid){
-  const rot = rotationFor(date);
-  let spec = rot.movements.find(x => x.id === mid);
+  const spec = (rotationFor(date).movements || []).find(x => x.id === mid);
   if (spec) return spec;
   const d = state.days[date];
-  if (d && d.makeup){
-    spec = rotationFor(d.makeup.from).movements.find(x => x.id === mid);
-    if (spec) return spec;
-  }
+  if (d && d.makeup) return makeupMovements(d.makeup.from).find(x => x.id === mid) || null;
   return null;
+}
+function isSecondarySession(mid, date){
+  const sp = specFor(date, mid);
+  return !!(sp && sp.secondary);
+}
+/* A secondary exposure follows the rung of the last session that actually
+   counted, not a rung of its own. A drop since then wins: a drop is a safety
+   decision, and looking backwards must not quietly undo one. */
+function secondaryRungIndex(mid, date){
+  const live = rung(mid).i;
+  let last = null;
+  for (const dt of sessionDatesFor(mid)){
+    if (dt < date) last = dt; else break;
+  }
+  if (!last) return live;
+  const i = rungIndexOfSet(mid, (state.days[last].work[mid].sets || [])[0]);
+  return i < 0 ? live : Math.min(i, live);
 }
 function workFor(d, mid){
   return d.work[mid] || (d.work[mid] = { sets: [], stopped:false, stopReason:null });
@@ -2048,10 +2207,11 @@ function makeupCandidate(){
   const rot = rotationFor(date);
   const d = state.days[date];
   if (d && d.madeUpOn) return null;
-  const missing = rot.movements.filter(spec => !movementComplete(d, spec.id, spec.sets));
+  const carried = makeupMovements(date).filter(spec => !spec.optional);
+  const missing = carried.filter(spec => !movementComplete(d, spec.id, spec.sets));
   if (!missing.length) return null;
   return { date, rot, missing, deferred: !!(d && d.deferred),
-           partial: missing.length < rot.movements.length };
+           partial: missing.length < carried.length };
 }
 function startMakeup(date){
   const t = todayStr(), d = getDay(t, true);
@@ -2064,7 +2224,7 @@ function startMakeup(date){
 function cancelMakeup(){
   const t = todayStr(), d = getDay(t, true);
   if (!d.makeup) return;
-  const specs = rotationFor(d.makeup.from).movements;
+  const specs = makeupMovements(d.makeup.from);
   if (specs.some(s => ((d.work[s.id]||{}).sets||[]).length)){
     toast("Undo the logged sets first."); return;
   }
@@ -2456,7 +2616,7 @@ function todayHTML(){
     <div style="margin-bottom:12px;">
       <span class="chip">${fmtDate(t)}</span>
       ${bw ? `<span class="chip green">Week ${bw} of ${PROGRAM.blockWeeks}</span>` : `<span class="chip">Pre-block</span>`}
-      <span class="chip">${esc(rot.est)}</span>
+      <span class="chip">${esc(estimateFor(t))}</span>
     </div>
     ${resume}${banners.join("")}
     ${weekStripHTML(wk)}
@@ -2585,25 +2745,36 @@ function strengthSectionHTML(d, rot){
       <button class="ghost big-btn" style="margin-top:0;" onclick="undoShortOnTime()">Actually, let's do it</button>
     </div>`;
   }
-  const allDone = rot.movements.every(spec => movementComplete(d, spec.id, spec.sets));
-  const started = rot.movements.some(spec => ((d.work[spec.id]||{}).sets||[]).length);
+  const sched = scheduledMovements(d.date);
+  const allDone = requiredMovements(d.date).every(spec => movementComplete(d, spec.id, spec.sets));
+  const started = sched.some(spec => ((d.work[spec.id]||{}).sets||[]).length);
   const pairs = rot.supersets || [];
   let body = "";
   pairs.forEach((pair, i)=>{
     body += `<div class="supset">Superset ${i+1} · ${pair.map(id=>esc(MOVEMENTS[id].short)).join(" + ")}</div>`;
     pair.forEach(id=>{
-      const spec = rot.movements.find(s=>s.id===id);
+      const spec = sched.find(s=>s.id===id);
       if (spec) body += movementCardHTML(d, spec);
     });
   });
-  const unpaired = rot.movements.filter(s => !pairs.some(p=>p.includes(s.id)));
+  const unpaired = sched.filter(s => !pairs.some(p=>p.includes(s.id)));
   unpaired.forEach(spec => { body += movementCardHTML(d, spec); });
 
-  return `${body}
+  return `${pausedEntriesHTML(d.date)}${body}
     ${!started && !allDone ? `<button class="ghost big-btn" onclick="shortOnTime()">Short on time — Floor only today</button>` : ""}
     ${allDone ? `<div class="banner green"><span>✓ ${esc(rot.label)} complete.</span></div>` : ""}`;
 }
 
+/* An entry parked by a pause says so where it would otherwise have been,
+   so a missing exercise reads as a decision rather than a bug. */
+function pausedEntriesHTML(date){
+  return (rotationFor(date).movements || []).filter(sp =>
+      sp.pauseField && entryStarted(sp, date) && entryPaused(sp, date) && !entryLogged(sp, date))
+    .map(sp => {
+      const p = state[sp.pauseField];
+      return `<div class="banner blue"><span>${esc(MOVEMENTS[sp.id].name)} is parked until ${esc(fmtShort(p.until))}${p.score != null ? ` after hamstring soreness ${p.score}/10 on ${esc(fmtShort(p.from))}` : ""}. It comes back on its own.</span></div>`;
+    }).join("");
+}
 function movementCardHTML(d, spec){
   const mid = spec.id, m = MOVEMENTS[mid];
   const dose = doseFor(mid, spec.sets, d.date);
@@ -2648,7 +2819,9 @@ function movementCardHTML(d, spec){
     </div>
     <div class="loadbig" style="margin-top:8px;">${esc(dose.label)}</div>
     <div class="faint">${doseTxt} · ${esc(m.tempo)}${m.kind==="reps"?` · target RIR ${PROGRAM.rir}`:""}
-      ${!dose.top ? ` · <span class="faint">${p.streak}/2 toward the next rung</span>` : ` · top of ladder`}</div>
+      ${dose.secondary ? "" : (!dose.top ? ` · <span class="faint">${p.streak}/2 toward the next rung</span>` : ` · top of ladder`)}</div>
+    ${m.loadNote ? `<div class="faint" style="margin-top:4px;">${esc(m.loadNote)}</div>` : ""}
+    ${dose.note ? `<div class="banner blue" style="margin:10px 0 0;"><span>${esc(dose.note)}</span></div>` : ""}
     ${d.reentry && d.reentry.setCut ? `<div class="banner green" style="margin:10px 0 0;"><span>One fewer set today — ${d.reentry.gap}-day gap.</span></div>` : ""}
     <div class="dim" style="font-size:.92rem; margin-top:6px;">${esc(m.cue)}</div>
     ${restChip}
@@ -2701,7 +2874,7 @@ function activeHoldHTML(mid, i, total, spec, dose){
 function makeupBlockHTML(d){
   if (!d.makeup) return "";
   const src = rotationFor(d.makeup.from);
-  const specs = src.movements;
+  const specs = makeupMovements(d.makeup.from);
   const anyWork = specs.some(s => ((d.work[s.id]||{}).sets||[]).length);
   const allDone = specs.every(s => movementComplete(d, s.id, s.sets));
   return `
@@ -2759,7 +2932,7 @@ function weekHTML(){
     if (isStrengthDay(date)){
       if (d.madeUpOn) bits.push(`<span class="faint">missed — made up ${esc(fmtShort(d.madeUpOn))}</span>`);
       else if (d.deferred) bits.push(`<span style="color:var(--amber)">deferred</span>`);
-      else rot.movements.forEach(spec=>{
+      else scheduledMovements(date).forEach(spec=>{
         const w = d.work[spec.id] || { sets: [], stopped:false };
         const tgt = targetEntries(spec.id, spec.sets, date);
         bits.push(`${esc(MOVEMENTS[spec.id].short)} <span class="faint">${w.sets.length}/${tgt}</span>${w.stopped?' <span style="color:var(--red)">✕</span>':""}`);
@@ -3007,7 +3180,7 @@ function exportMarkdown(){
       else if (d && d.deferred) work = `deferred (Short on time)`;
       else if (rot.type === "match") work = d && d.match ? `soccer ${d.match.minutes} min, knee ${d.match.painDuring}/10` : "soccer not logged";
       else if (!isStrengthDay(date)) work = "floor day";
-      else work = rot.movements.map(spec=>{
+      else work = scheduledMovements(date).map(spec=>{
         const m = MOVEMENTS[spec.id];
         const w = (d && d.work[spec.id]) || { sets: [] };
         if (!w.sets.length) return `${m.short} none`;
@@ -3129,9 +3302,9 @@ function editRungIndex(mid, date){
    make-up, plus any movement that carries sets but is no longer scheduled --
    otherwise a retired or reshuffled movement's sets become uneditable. */
 function editSpecsFor(date){
-  const specs = (rotationFor(date).movements || []).slice();
+  const specs = scheduledMovements(date).slice();
   const d = state.days[date];
-  if (d && d.makeup) (rotationFor(d.makeup.from).movements || []).forEach(s=>{
+  if (d && d.makeup) makeupMovements(d.makeup.from).forEach(s=>{
     if (!specs.some(x => x.id === s.id)) specs.push(s);
   });
   if (d) Object.keys(d.work || {}).forEach(mid=>{
@@ -3151,7 +3324,7 @@ function unloggedSessions(today){
     if (!isStrengthDay(dt)) continue;
     const d = state.days[dt];
     if (!d || d.deferred || d.madeUpOn) continue;
-    const specs = rotationFor(dt).movements || [];
+    const specs = requiredMovements(dt);
     const any = specs.some(sp => ((d.work[sp.id]||{}).sets||[]).length);
     if (!any) continue;
     if (specs.every(sp => movementComplete(d, sp.id, sp.sets))) continue;
@@ -3161,7 +3334,7 @@ function unloggedSessions(today){
 }
 function shortSummary(date){
   const d = state.days[date];
-  return (rotationFor(date).movements || [])
+  return requiredMovements(date)
     .filter(sp => !movementComplete(d, sp.id, sp.sets))
     .map(sp => `${MOVEMENTS[sp.id].short} ${((d.work[sp.id]||{}).sets||[]).length}/${targetEntries(sp.id, sp.sets, date)}`)
     .join(", ");

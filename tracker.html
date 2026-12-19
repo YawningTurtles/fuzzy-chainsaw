@@ -294,8 +294,8 @@ const MOVEMENTS = {
     tempo:"2-0-1", cue:"Full hang to chin over bar. Stop 2 short of failure.",
     ladder:[
       { label:"Eccentric 3×3", num:0, sets:3, reps:3 },
-      { label:"Max minus 2", num:0 },
-      { label:"Max minus 1", num:0 },
+      { label:"Max minus 2", num:0, fromMax:-2, maxKey:"pullup_max" },
+      { label:"Max minus 1", num:0, fromMax:-1, maxKey:"pullup_max" },
       { label:"+5 lb (DB between feet)", num:5 }
     ]
   },
@@ -422,6 +422,7 @@ const PROGRAM = {
   blockEnd:   "2027-03-14",
   blockWeeks: 16,
   rir: 2,
+  hopDropFlagPct: 10,      // a hop this far below its own last value is worth a second look
   painLimit: 3,            // during a set: >3/10, or sharp, ends that exercise
   advancePainMax: 1,       // next-morning check must be 0 or 1 to bank a session
   dropPainMin: 3,          // next-morning check at or above this drops a rung
@@ -911,9 +912,17 @@ function doseFor(mid, baseSets, date, rungIdx){
   let sets = r.sets != null ? r.sets : baseSets;
   const cut = setCutToday(date);
   if (cut) sets = Math.max(1, sets - cut);
+  let reps = sp && sp.reps != null ? sp.reps : (r.reps != null ? r.reps : m.reps);
+  /* A rung written against a measured max can show a real number instead of
+     "max−2". It stays a target and not a requirement: the whole point of the
+     pull-up rung is to stop at RIR 2, which is often short of it. */
+  let repsAreTarget = false;
+  if (r.fromMax != null){
+    const max = latestMax(r.maxKey);
+    if (max != null){ reps = Math.max(1, Math.round(max) + r.fromMax); repsAreTarget = true; }
+  }
   return {
-    sets,
-    reps: sp && sp.reps != null ? sp.reps : (r.reps != null ? r.reps : m.reps),
+    sets, reps, repsAreTarget,
     hold: sp && sp.hold != null ? sp.hold : (r.hold != null ? r.hold : m.hold),
     label: r.label, num: r.num || 0, rungIndex: r.i, top: r.top,
     secondary: !!(sp && sp.secondary), optional: !!(sp && sp.optional),
@@ -945,7 +954,9 @@ function performanceQualifies(mid, w, baseSets, date){
   if (w.sets.some(s => s.sharp)) return false;
   if (m.kind === "hold") return w.sets.every(s => (s.seconds||0) >= dose.hold);
   const rirOK = s => s.rir != null && s.rir >= PROGRAM.rir;
-  if (dose.reps == null) return w.sets.every(rirOK);                      // pull-ups: max minus 2
+  /* A target derived from a max is a direction, not a gate: stopping at
+     RIR 2 below it still qualifies, which is how the pull-up rung works. */
+  if (dose.reps == null || dose.repsAreTarget) return w.sets.every(rirOK);
   return w.sets.every(s => (s.reps||0) >= dose.reps && rirOK(s));
 }
 
@@ -1533,21 +1544,41 @@ function savePushupMax(){
 /* Bonus rungs move only at an assessment, never on session streaks. The same
    measurement also decides the Strength B pull-up rung: at a max of 3 or
    fewer the session is 3×3 eccentrics, not max-minus-2. */
+function setBonusStep(mid, step, reason){
+  const p = state.progress[mid], L = MOVEMENTS[mid].ladder;
+  step = Math.min(Math.max(step, 0), L.length - 1);
+  if (p.step === step) return;
+  p.history.push({ date: todayStr(), from: L[p.step].label, to: L[step].label, reason });
+  p.step = step; p.since = todayStr();
+}
 function applyAssessmentToBonus(values){
   const max = values.pullup_max != null ? Number(values.pullup_max) : null;
   if (max == null || isNaN(max)) return;
-  const setStep = (mid, step, reason) => {
-    const p = state.progress[mid], L = MOVEMENTS[mid].ladder;
-    if (p.step === step) return;
-    p.history.push({ date: todayStr(), from: L[p.step].label, to: L[step].label, reason });
-    p.step = step; p.since = todayStr();
-  };
   if (max >= 4){
-    if (state.progress.pullup_bonus.step < 1) setStep("pullup_bonus", 1, "pull-up max 4+");
-    if (state.progress.pullup.step < 1) setStep("pullup", 1, "pull-up max 4+");
+    if (state.progress.pullup_bonus.step < 1) setBonusStep("pullup_bonus", 1, "pull-up max 4+");
+    if (state.progress.pullup.step < 1) setBonusStep("pullup", 1, "pull-up max 4+");
   } else {
-    if (state.progress.pullup.step > 0) setStep("pullup", 0, `pull-up max ${max} — back to eccentrics`);
+    if (state.progress.pullup.step > 0) setBonusStep("pullup", 0, `pull-up max ${max} — back to eccentrics`);
   }
+}
+/* Nothing ever moved the bonus push-up off its first rung: its dose is a
+   percentage of a max, so a bigger max made the sets longer but never
+   harder, and a max that stood still left it exactly where it was for the
+   whole block. Each later assessment now does one of three things. */
+function applyAssessmentToPushups(values, entry){
+  const raw = values.pushup_max;
+  if (raw == null || isNaN(Number(raw))) return;
+  const max = Number(raw);
+  const prev = previousValue("pushup_max", entry);
+  if (!prev) return;                      // the first measurement only sets the dose
+  const dose = m => Math.max(1, Math.round(m * 0.5));
+  const now = dose(max), was = dose(prev.value);
+  if (now > was)
+    setBonusStep("pushup_bonus", 0, `max ${prev.value} → ${max}: ${now} reps at 1-0-1`);
+  else if (now === was)
+    setBonusStep("pushup_bonus", 1, `dose unchanged at ${now} reps — on to 3-0-1`);
+  else
+    setBonusStep("pushup_bonus", 0, `max ${prev.value} → ${max}: ${now} reps at 1-0-1`);
 }
 
 /* ===================== audio + vibration + wake lock ===================== */
@@ -2492,7 +2523,23 @@ function nextAssessDate(){
   const t = todayStr();
   return PROGRAM.assessDates.find(d => d > t) || null;
 }
-function assessFlags(values){
+/* The value recorded for a measure before this entry — the nearest earlier
+   assessment that has one, skipping entries that left it blank. */
+function previousValue(key, entry){
+  const list = state.assessments;
+  let seen = false;
+  for (let i = list.length - 1; i >= 0; i--){
+    if (!seen){ if (entry && list[i].id === entry.id) seen = true; continue; }
+    const v = (list[i].values || {})[key];
+    if (v != null && !isNaN(Number(v))) return { value: Number(v), date: list[i].date };
+  }
+  return null;
+}
+/* Comparing left against right only catches a change that lands on one side.
+   A hop that falls on both sides, or a number typed wrong, keeps the ratio
+   intact and passes silently -- which is how a 43 stood for seven weeks in
+   place of a 34. So each side is also measured against its own last value. */
+function assessFlags(values, entry){
   const out = [];
   const num = k => values[k] != null && !isNaN(Number(values[k])) ? Number(values[k]) : null;
   const kl = num("ktw_l"), kr = num("ktw_r");
@@ -2503,26 +2550,52 @@ function assessFlags(values){
     const pct = Math.abs(hl-hr)/Math.max(hl,hr)*100;
     if (pct > 10) out.push(`Hop asymmetry ${pct.toFixed(0)}% — over the 10% threshold (${hl < hr ? "left" : "right"} is lower).`);
   }
+  [["hop_l","Left hop"],["hop_r","Right hop"]].forEach(([k,label])=>{
+    const now = num(k), was = previousValue(k, entry);
+    if (now == null || !was || was.value <= 0) return;
+    const drop = (was.value - now) / was.value * 100;
+    if (drop > PROGRAM.hopDropFlagPct)
+      out.push(`${label} is down ${drop.toFixed(0)}% from last time (${was.value} to ${now}). Re-measure or check for a typo.`);
+  });
   return out;
 }
-function assessFormHTML(){
-  const prev = state.assessments.length ? state.assessments[state.assessments.length-1] : null;
+/* With an id, the same form edits that entry in place: a number typed wrong
+   is otherwise permanent, and it feeds the flags and the bonus doses. */
+function assessFormHTML(id){
+  const entry = id ? state.assessments.find(a => a.id === id) : null;
+  const last = state.assessments.length ? state.assessments[state.assessments.length-1] : null;
   const fields = PROGRAM.measures.map(m=>{
-    const was = prev && prev.values[m.id] != null ? prev.values[m.id] : null;
-    const hint = `<span class="faint">${esc(m.target)}${was!=null ? ` · last: ${esc(String(was))}` : ""}</span>`;
+    const cur = entry && entry.values[m.id] != null ? entry.values[m.id] : null;
+    const back = entry ? previousValue(m.id, entry)
+                       : (last && last.values[m.id] != null ? { value: last.values[m.id] } : null);
+    const hint = `<span class="faint">${esc(m.target)}${back ? ` · last: ${esc(String(back.value))}` : ""}</span>`;
     if (m.type === "bool")
       return `<label>${esc(m.label)}<br>${hint}</label>
-        <select id="a-${m.id}"><option value="">—</option><option value="yes">Yes</option><option value="no">No</option></select>`;
+        <select id="a-${m.id}"><option value="">—</option>
+          <option value="yes"${cur==="yes"?" selected":""}>Yes</option>
+          <option value="no"${cur==="no"?" selected":""}>No</option></select>`;
     return `<label>${esc(m.label)}<br>${hint}</label>
-      <input type="number" id="a-${m.id}" inputmode="decimal" step="0.25">`;
+      <input type="number" id="a-${m.id}" inputmode="decimal" step="0.25" value="${cur!=null?esc(String(cur)):""}">`;
   }).join("");
-  return `<h2>Assessment — week ${blockWeek()}</h2>
-    <p class="faint" style="margin:0;">Before Strength C. Leave anything you did not measure blank.</p>
+  return `<h2>${entry ? `Edit ${esc(fmtDate(entry.date))}` : `Assessment — week ${blockWeek()}`}</h2>
+    <p class="faint" style="margin:0;">${entry
+      ? "Saved over the same entry, keeping its date."
+      : "Before Strength C. Leave anything you did not measure blank."}</p>
     ${fields}
-    <div class="yn"><button class="primary" onclick="saveAssessment()">Save ✓</button>
+    <div class="yn"><button class="primary" onclick="saveAssessment(${entry?`'${entry.id}'`:""})">Save ✓</button>
     <button class="ghost" onclick="closeModal()">Cancel</button></div>`;
 }
-function saveAssessment(){
+/* The max-driven rules only re-run when the entry being saved is the one
+   those rules would read: correcting an old hop score must not reach back
+   and re-derive today's bonus doses from a superseded max. */
+function holdsLatest(entry, key){
+  for (let i = state.assessments.length - 1; i >= 0; i--){
+    const v = state.assessments[i].values || {};
+    if (v[key] != null && !isNaN(Number(v[key]))) return state.assessments[i].id === entry.id;
+  }
+  return false;
+}
+function saveAssessment(id){
   const values = {};
   PROGRAM.measures.forEach(m=>{
     const el = document.getElementById("a-"+m.id);
@@ -2530,12 +2603,18 @@ function saveAssessment(){
     const v = String(el.value).trim();
     if (v !== "") values[m.id] = m.type === "num" ? parseFloat(v) : v;
   });
-  state.assessments.push({ id: uid(), date: todayStr(), weekOfBlock: blockWeek(), values });
+  let entry = id ? state.assessments.find(a => a.id === id) : null;
+  if (entry) entry.values = values;
+  else {
+    entry = { id: uid(), date: todayStr(), weekOfBlock: blockWeek(), values };
+    state.assessments.push(entry);
+  }
   state.assessments.sort((a,b)=>a.date.localeCompare(b.date));
-  applyAssessmentToBonus(values);
+  if (holdsLatest(entry, "pullup_max")) applyAssessmentToBonus(values);
+  if (holdsLatest(entry, "pushup_max")) applyAssessmentToPushups(values, entry);
   if (values.pushup_max != null) state.needPushupMax = false;
   save(); closeModal(); render();
-  const flags = assessFlags(values);
+  const flags = assessFlags(values, entry);
   if (flags.length){
     showModal(`<h2 style="color:var(--amber)">Worth noting</h2>
       <ul class="tight dim">${flags.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>
@@ -2845,6 +2924,7 @@ function movementCardHTML(d, spec){
     <div class="faint">${doseTxt} · ${esc(m.tempo)}${m.kind==="reps"?` · target RIR ${PROGRAM.rir}`:""}
       ${dose.secondary ? "" : (!dose.top ? ` · <span class="faint">${p.streak}/2 toward the next rung</span>` : ` · top of ladder`)}</div>
     ${m.loadNote ? `<div class="faint" style="margin-top:4px;">${esc(m.loadNote)}</div>` : ""}
+    ${dose.repsAreTarget ? `<div class="faint" style="margin-top:4px;">Stop the set at RIR ${PROGRAM.rir}, even if that is short of the target.</div>` : ""}
     ${dose.note ? `<div class="banner blue" style="margin:10px 0 0;"><span>${esc(dose.note)}</span></div>` : ""}
     ${d.reentry && d.reentry.setCut ? `<div class="banner green" style="margin:10px 0 0;"><span>One fewer set today — ${d.reentry.gap}-day gap.</span></div>` : ""}
     <div class="dim" style="font-size:.92rem; margin-top:6px;">${esc(m.cue)}</div>
@@ -3077,9 +3157,11 @@ function progHTML(){
         <tr><th>Measure</th>${state.assessments.slice(-4).map(a=>`<th class="num">${esc(fmtShort(a.date))}</th>`).join("")}</tr>
         ${PROGRAM.measures.map(mm=>`<tr><td>${esc(mm.label)}</td>${state.assessments.slice(-4).map(a=>
           `<td class="num">${a.values[mm.id]!=null?esc(String(a.values[mm.id])):"—"}</td>`).join("")}</tr>`).join("")}
+        <tr><td class="faint">Edit</td>${state.assessments.slice(-4).map(a=>
+          `<td class="num"><button class="ghost small" onclick="showModal(assessFormHTML('${a.id}'))">✎</button></td>`).join("")}</tr>
       </table></div>
       ${(()=>{ const last = state.assessments[state.assessments.length-1];
-         const f = assessFlags(last.values||{});
+         const f = assessFlags(last.values||{}, last);
          return f.length ? `<div class="banner amber" style="margin-top:10px;"><span>⚠️ ${f.map(esc).join(" ")}</span></div>` : ""; })()}`
       : `<p class="faint" style="margin-top:8px;">Nothing recorded yet.</p>`}
     </div>

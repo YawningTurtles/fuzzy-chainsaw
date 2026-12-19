@@ -11,6 +11,8 @@
 
 var STORE = 'mdf-xxii-state-v1';
 var BANDS = [];
+var EXTRAS = [];              // pre-fest and Angels Rock Bar bands: in the day plan, not the guide
+var ALL = [];
 var state = {};                 // name -> {seen, paigeRank, notes, plan}
 var SCHED = { days:[], sets:{} };
 var view = 'bands';
@@ -303,7 +305,7 @@ function buildCard(b){
   return card;
 }
 
-function paint(b){ cards.get(b)._paint(); }
+function paint(b){ var c = cards.get(b); if(c) c._paint(); }
 
 function togglePlan(b){
   var cur = userOf(b.name);
@@ -349,7 +351,7 @@ function whenText(b){
   var set = b.set;
   if(!set) return 'Day not announced';
   var d = dayOf(set.day);
-  return [d ? d.long : set.day, set.stage, timeText(set)].filter(Boolean).join('  ·  ');
+  return [d ? d.long : set.day, set.stage || 'venue not confirmed', timeText(set)].filter(Boolean).join('  ·  ');
 }
 
 function pickDefaultDay(){
@@ -364,7 +366,7 @@ function pickDefaultDay(){
 }
 
 function bandsOn(key){
-  return BANDS.filter(function(b){
+  return (key === 'tba' ? BANDS : ALL).filter(function(b){
     return key === 'tba' ? !b.set : (b.set && b.set.day === key);
   });
 }
@@ -399,12 +401,17 @@ function dayRow(b, pool){
   }
 
   var mid = el('div','dmid');
-  var name = el('button','dname', b.name);
-  name.type = 'button';
-  name.addEventListener('click', function(){ openBand(b); });
+  var name;
+  if(b.extra){
+    name = el('span','dname', b.name);
+  }else{
+    name = el('button','dname', b.name);
+    name.type = 'button';
+    name.addEventListener('click', function(){ openBand(b); });
+  }
   mid.appendChild(name);
-  var bits = [b.genre];
-  if(b.specialSet) bits.unshift(b.specialSet);
+  var bits = [b.specialSet, b.extra ? b.country : b.genre].filter(Boolean);
+  if(b.extra && !bits.length) bits.push('Not in the band guide');
   mid.appendChild(el('p','facts', bits.join('  ·  ')));
   var tags = el('div','tags');
   if(b.verdict) tags.appendChild(el('span','tag v-' + b.verdict,
@@ -419,8 +426,14 @@ function dayRow(b, pool){
   row.appendChild(mid);
 
   var sc = el('div','score' + (b.paige >= 8 ? ' s-hi' : ''));
-  sc.appendChild(document.createTextNode(u.paigeRank != null ? String(u.paigeRank) : String(b.paige)));
-  sc.appendChild(el('small', null, u.paigeRank != null ? 'Paige' : 'my call'));
+  if(b.extra){
+    sc.className = 'score unscored';
+    sc.appendChild(document.createTextNode('—'));
+    sc.appendChild(el('small', null, 'not scored'));
+  }else{
+    sc.appendChild(document.createTextNode(u.paigeRank != null ? String(u.paigeRank) : String(b.paige)));
+    sc.appendChild(el('small', null, u.paigeRank != null ? 'Paige' : 'my call'));
+  }
   row.appendChild(sc);
   return row;
 }
@@ -431,7 +444,8 @@ function renderDays(){
   tabs.textContent = '';
   body.textContent = '';
 
-  var keys = SCHED.days.map(function(d){ return d.key; }).concat(['tba']);
+  var keys = SCHED.days.map(function(d){ return d.key; });
+  if(bandsOn('tba').length) keys.push('tba');
   if(keys.indexOf(day) === -1) day = pickDefaultDay();
 
   keys.forEach(function(k){
@@ -455,6 +469,10 @@ function renderDays(){
   head.appendChild(el('h2', null, d ? d.long : 'Day not announced yet'));
   head.appendChild(el('p','dim', (d ? d.sub + '  ·  ' : '') +
     pool.length + (pool.length === 1 ? ' band' : ' bands') + '  ·  ' + planned.length + ' in our plan'));
+  if(d && d.note){
+    var dn = el('p','schednote daynote', (d.confirmed === false ? 'Not fully confirmed. ' : '') + d.note);
+    head.appendChild(dn);
+  }
   body.appendChild(head);
 
   var shown = planOnly ? planned : pool;
@@ -478,10 +496,12 @@ function renderDays(){
       body.appendChild(row);
     });
   }else{
-    /* No times yet: group by venue, best bets first. */
+    /* No times yet: group by venue, in the festival's own billing order. */
     var byStage = {}, order = [];
-    shown.forEach(function(b){
-      var st = (b.set && b.set.stage) || 'Venue not announced';
+    shown.slice().sort(function(a,b){
+      return ((a.set && a.set.order) || 9999) - ((b.set && b.set.order) || 9999) || byName(a,b);
+    }).forEach(function(b){
+      var st = (b.set && b.set.stage) || (day === 'tba' ? 'Day not announced' : 'Venue not confirmed');
       if(!byStage[st]){ byStage[st] = []; order.push(st); }
       byStage[st].push(b);
     });
@@ -490,10 +510,9 @@ function renderDays(){
       h.appendChild(el('span', null, st));
       h.appendChild(el('small', null, byStage[st].length + (byStage[st].length === 1 ? ' band' : ' bands')));
       body.appendChild(h);
-      byStage[st].sort(function(a,b){
-        var ua = userOf(a.name).plan, ub = userOf(b.name).plan;
-        return (ub - ua) || (VRANK[a.verdict] - VRANK[b.verdict]) || (b.paige - a.paige) || byName(a,b);
-      }).forEach(function(b){ body.appendChild(dayRow(b, pool)); });
+      var sn = SCHED.stageNotes && SCHED.stageNotes[st];
+      if(sn) body.appendChild(el('p','stagenote', sn));
+      byStage[st].forEach(function(b){ body.appendChild(dayRow(b, pool)); });
     });
   }
 }
@@ -648,7 +667,7 @@ function importState(file){
     if(!incoming){ setStatus('No ratings found in that file.'); return; }
 
     var known = {}, n = 0;
-    BANDS.forEach(function(b){ known[b.name] = true; });
+    ALL.forEach(function(b){ known[b.name] = true; });
     Object.keys(incoming).forEach(function(name){
       if(!known[name]) return;
       var v = incoming[name] || {};
@@ -712,6 +731,7 @@ function start(data, sched){
     note.textContent = SCHED.status === 'provisional'
       ? 'Provisional: ' + (SCHED.note || 'not yet checked against the official running order.')
       : (SCHED.note || '');
+    
     note.hidden = !note.textContent;
   }
   BANDS = data.map(function(b){
@@ -724,6 +744,13 @@ function start(data, sched){
       .filter(Boolean).join(' ').toLowerCase();
     return b;
   });
+
+  EXTRAS = (SCHED.extras || []).map(function(x){
+    return { name:x.name, extra:true, country:x.country || null, specialSet:x.specialSet || null,
+             genre:null, paige:null, verdict:null, stars:0, rec:false,
+             sortName:x.name.replace(/^The\s+/i,''), set:SCHED.sets[x.name] || null };
+  });
+  ALL = BANDS.concat(EXTRAS);
 
   BANDS.forEach(function(b){ cards.set(b, buildCard(b)); });
   BANDS.forEach(paint);

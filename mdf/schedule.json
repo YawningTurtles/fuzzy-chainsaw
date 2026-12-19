@@ -1,241 +1,856 @@
 {
-  "status": "provisional",
-  "note": "Day and venue from press coverage of the daily lineup announcement (metalnerd.net, Eventbrite listing). Not checked against deathfests.com. No set times published yet. Sunday and the rest of the bill not placed.",
+  "status": "partial",
+  "note": "Day and venue from deathfests.com, 19 December 2026. No set times published yet. Within a venue, bands are listed in the site's billing order.",
+  "stageNotes": {
+    "Angels Rock Bar": "Free admission with the same day's ticket"
+  },
   "days": [
     {
       "key": "wed",
       "date": "2027-05-26",
       "label": "Wed",
       "long": "Wednesday 26 May",
-      "sub": "Pre-fest"
+      "sub": "Official pre-fest",
+      "confirmed": true
     },
     {
       "key": "thu",
       "date": "2027-05-27",
       "label": "Thu",
       "long": "Thursday 27 May",
-      "sub": "Day 1"
+      "sub": "Day 1",
+      "confirmed": true
     },
     {
       "key": "fri",
       "date": "2027-05-28",
       "label": "Fri",
       "long": "Friday 28 May",
-      "sub": "Day 2"
+      "sub": "Day 2",
+      "confirmed": false,
+      "note": "Friday's main venues still need checking against the site. Angels Rock Bar is confirmed. The venues for Overkill, YOB, Demolition Hammer, Exumer, Exhumed, Black Breath, Satan's Revenge on Mankind and Replicant come from press coverage. The rest are on Friday only because every other day's list is complete without them."
     },
     {
       "key": "sat",
       "date": "2027-05-29",
       "label": "Sat",
       "long": "Saturday 29 May",
-      "sub": "Day 3"
+      "sub": "Day 3",
+      "confirmed": true
     },
     {
       "key": "sun",
       "date": "2027-05-30",
       "label": "Sun",
       "long": "Sunday 30 May",
-      "sub": "Day 4"
+      "sub": "Day 4",
+      "confirmed": true
     }
   ],
   "sets": {
+    "Immolation": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 1
+    },
+    "Cryptopsy": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 2
+    },
+    "Cryptic Shift": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 3
+    },
+    "Drawn and Quartered": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 4
+    },
+    "Invunche": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 5
+    },
+    "Afterbirth": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 6
+    },
+    "Mausoleum": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 7
+    },
+    "Primitive Warfare": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 8
+    },
+    "Thantifaxath": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 9
+    },
+    "Stellar Rot": {
+      "day": "wed",
+      "stage": "Nevermore Hall / Soundstage",
+      "start": null,
+      "end": null,
+      "order": 10
+    },
     "Candlemass": {
       "day": "thu",
-      "stage": "Power Plant Live",
+      "stage": "Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 11
     },
     "Lucifer": {
       "day": "thu",
-      "stage": "Power Plant Live",
+      "stage": "Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 12
     },
     "Ruby the Hatchet": {
       "day": "thu",
-      "stage": "Power Plant Live",
+      "stage": "Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 13
     },
     "Blood Star": {
       "day": "thu",
-      "stage": "Power Plant Live",
+      "stage": "Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 14
     },
     "Saturnus": {
       "day": "thu",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
-    },
-    "Akercocke": {
-      "day": "thu",
-      "stage": "Nevermore Hall",
-      "start": null,
-      "end": null
+      "end": null,
+      "order": 15
     },
     "Mizmor": {
       "day": "thu",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 16
     },
     "Ceremonium": {
       "day": "thu",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 17
     },
     "Crud": {
       "day": "thu",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 18
     },
     "Lathe": {
       "day": "thu",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 19
     },
     "Cerebral Effusion": {
       "day": "thu",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 20
     },
     "Devangelic": {
       "day": "thu",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 21
     },
     "Stabbing": {
       "day": "thu",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 22
     },
     "Visceral Disgorge": {
       "day": "thu",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 23
     },
     "Thætas": {
       "day": "thu",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 24
     },
     "Blood Vial": {
       "day": "thu",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 25
     },
     "Overkill": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 26
     },
     "YOB": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 27
     },
     "Demolition Hammer": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 28
     },
     "Exumer": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 29
     },
     "Exhumed": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 30
     },
     "Black Breath": {
       "day": "fri",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 31
     },
     "Satan's Revenge on Mankind": {
       "day": "fri",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 32
     },
     "Replicant": {
       "day": "fri",
-      "stage": "Baltimore Soundstage",
+      "stage": "Soundstage",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 33
+    },
+    "Naglfar": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 34
+    },
+    "Funebrarum": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 35
+    },
+    "Lamp of Murmuur": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 36
+    },
+    "Guineapig": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 37
+    },
+    "Temple of Void": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 38
+    },
+    "Cruciamentum": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 39
+    },
+    "Immortal Suffering": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 40
+    },
+    "Ancient Death": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 41
+    },
+    "Bogside Sniper Squadron": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 42
+    },
+    "Night of the Vampire": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 43
+    },
+    "Desolus": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 44
+    },
+    "Ripping Remains": {
+      "day": "fri",
+      "stage": null,
+      "start": null,
+      "end": null,
+      "order": 45
+    },
+    "Nak'ay": {
+      "day": "fri",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 46
+    },
+    "Human Pancake": {
+      "day": "fri",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 47
+    },
+    "Saprogenous": {
+      "day": "fri",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 48
     },
     "Enslaved": {
       "day": "sat",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 49
     },
     "Insect Warfare": {
       "day": "sat",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 50
     },
     "Voivod": {
       "day": "sat",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 51
     },
     "The Kovenant": {
       "day": "sat",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 52
     },
     "Anaal Nathrakh": {
       "day": "sat",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 53
+    },
+    "Vreid": {
+      "day": "sat",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 54
+    },
+    "Onslaught": {
+      "day": "sat",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 55
+    },
+    "Gorerotted": {
+      "day": "sat",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 56
+    },
+    "Pig's Blood": {
+      "day": "sat",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 57
+    },
+    "Raider": {
+      "day": "sat",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 58
     },
     "Panopticon": {
       "day": "sat",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 59
     },
     "Mortem": {
       "day": "sat",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 60
     },
     "Azarath": {
       "day": "sat",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 61
+    },
+    "Keys to the Astral Gates and Mystic Doors": {
+      "day": "sat",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 62
+    },
+    "Coscradh": {
+      "day": "sat",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 63
     },
     "Fire Magic": {
       "day": "sat",
       "stage": "Nevermore Hall",
       "start": null,
-      "end": null
+      "end": null,
+      "order": 64
+    },
+    "Secret Chiefs 3": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 65
+    },
+    "Brodequin": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 66
+    },
+    "Goratory": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 67
+    },
+    "Fleshless": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 68
+    },
+    "Killing Addiction": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 69
+    },
+    "Fake Dust": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 70
+    },
+    "Ingrowing": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 71
+    },
+    "Human Effluence": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 72
+    },
+    "Lay Waste": {
+      "day": "sat",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 73
+    },
+    "Noroth": {
+      "day": "sat",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 74
+    },
+    "Abominog": {
+      "day": "sat",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 75
+    },
+    "Chiaroscuro": {
+      "day": "sat",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 76
+    },
+    "Autopsy": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 77
+    },
+    "Repulsion": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 78
+    },
+    "Sabbat": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 79
+    },
+    "Left to Die": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 80
+    },
+    "Sadistic Intent": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 81
+    },
+    "Disharmonic Orchestra": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 82
+    },
+    "Martyr": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 83
+    },
+    "Benighted": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 84
+    },
+    "Obscura": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 85
+    },
+    "Crawl": {
+      "day": "sun",
+      "stage": "Market Place / Power Plant",
+      "start": null,
+      "end": null,
+      "order": 86
+    },
+    "Akercocke": {
+      "day": "sun",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 87
+    },
+    "Thulcandra": {
+      "day": "sun",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 88
+    },
+    "One of Nine": {
+      "day": "sun",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 89
+    },
+    "Imperial Crystalline Entombment": {
+      "day": "sun",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 90
+    },
+    "Unholy Altar": {
+      "day": "sun",
+      "stage": "Nevermore Hall",
+      "start": null,
+      "end": null,
+      "order": 91
+    },
+    "Hong Kong Fuck You": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 92
+    },
+    "Rot": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 93
+    },
+    "P.L.F.": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 94
+    },
+    "Grave Infestation": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 95
+    },
+    "Barren Path": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 96
+    },
+    "Mortal Wound": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 97
+    },
+    "Fermented Mess": {
+      "day": "sun",
+      "stage": "Soundstage",
+      "start": null,
+      "end": null,
+      "order": 98
+    },
+    "Gorgar": {
+      "day": "sun",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 99
+    },
+    "Collapsing": {
+      "day": "sun",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 100
+    },
+    "Muscipula": {
+      "day": "sun",
+      "stage": "Angels Rock Bar",
+      "start": null,
+      "end": null,
+      "order": 101
     }
-  }
+  },
+  "extras": [
+    {
+      "name": "Immolation",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Cryptopsy",
+      "country": "Canada",
+      "specialSet": "None So Vile"
+    },
+    {
+      "name": "Cryptic Shift",
+      "country": "United Kingdom",
+      "specialSet": null
+    },
+    {
+      "name": "Drawn and Quartered",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Invunche",
+      "country": "Netherlands",
+      "specialSet": null
+    },
+    {
+      "name": "Afterbirth",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Mausoleum",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Primitive Warfare",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Thantifaxath",
+      "country": "Canada",
+      "specialSet": null
+    },
+    {
+      "name": "Stellar Rot",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Nak'ay",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Human Pancake",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Saprogenous",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Noroth",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Abominog",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Chiaroscuro",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Gorgar",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Collapsing",
+      "country": null,
+      "specialSet": null
+    },
+    {
+      "name": "Muscipula",
+      "country": null,
+      "specialSet": null
+    }
+  ]
 }

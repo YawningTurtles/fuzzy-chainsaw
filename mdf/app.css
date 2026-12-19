@@ -429,6 +429,9 @@ textarea{
 }
 .drow .facts{margin-top:3px}
 .drow .score{font-size:24px;text-align:right}
+.stagenote{margin:8px 0 0;color:var(--dimmer);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.daynote{margin-top:10px;color:var(--dim)}
+.score.unscored{color:var(--dimmer)}
 .tag.clash{color:#fff;background:var(--blood);border-color:var(--blood)}
 
 /* ---- panels ---- */

@@ -276,9 +276,11 @@ const MOVEMENTS = {
     ]
   },
   sl_calf: {
-    id:"sl_calf", name:"Single-leg calf raise", short:"SL calf",
+    id:"sl_calf", name:"Single-leg calf raise, off a step", short:"SL calf",
     kind:"reps", reps:12, perSide:true, rest:60, kneeCheck:true,
-    tempo:"2-1-2", cue:"Full range, push through the big toe.",
+    tempo:"2-1-2, 1 sec pause at the bottom",
+    cue:"Full heel drop below the step, no bounce, rise through the big toe.",
+    loadNote:"One dumbbell, in the hand on the working-leg side. Other hand on the wall for balance.",
     ladder:[
       { label:"Bodyweight", num:0 }, { label:"10 lb", num:10 },
       { label:"15 lb", num:15 }, { label:"20 lb", num:20 }, { label:"25 lb", num:25 }
@@ -428,6 +430,7 @@ const PROGRAM = {
      soreness about 48 hours later, which is why that one is asked on the
      Wednesday rather than the Tuesday. */
   checks: {
+    achillesDropMin: 3,      // calf or Achilles stiffness that steps sl_calf back
     hamstringPauseMin: 3,    // Wednesday soreness that parks Monday's Nordics
     nordicPauseDays: 14
   },
@@ -621,6 +624,10 @@ function daysBetween(a,b){
 }
 function fmtTime(ts){ return new Date(ts).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function joinList(a){
+  if (a.length <= 1) return a.join("");
+  return a.slice(0,-1).join(", ") + " and " + a[a.length-1];
+}
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
@@ -1196,6 +1203,10 @@ function loggedWork(mid, date){
 /* `target` is the day being scored, not the morning it is asked on. */
 function extraCheckQuestions(target){
   const out = [];
+  if (loggedWork("sl_calf", target))
+    out.push({ id:"achilles", hot: PROGRAM.checks.achillesDropMin,
+               label:"Achilles or calf stiffness, 0 to 10",
+               hint:`A ${PROGRAM.checks.achillesDropMin} or more steps the calf raise back one rung. Knee pain is the wrong question for a tendon.` });
   const checkDate = addDays(target, 1);
   if (dowOf(checkDate) === 3 && loggedWork("nordic", mondayOf(checkDate)))
     out.push({ id:"hamstring", hot: PROGRAM.checks.hamstringPauseMin,
@@ -1267,13 +1278,25 @@ function answerCheck(score, forDate, extras){
   state.painChecks.push(entry);
   state.painChecks.sort((a,b)=>a.forDate.localeCompare(b.forDate));
 
-  const dropped = [];
-  if (score >= PROGRAM.dropPainMin){
-    info.movements.forEach(mid=>{
-      if (MOVEMENTS[mid] && dropRung(mid, `${score}/10 the morning after ${target}`))
-        dropped.push(MOVEMENTS[mid].short);
-    });
-  }
+  /* One morning is one step back. A knee score and an Achilles score can
+     both point at the calf raise, and dropping it twice for one night's
+     sleep would cost two rungs for one signal. */
+  const dropped = [], reasons = [];
+  const stepBack = (mid, why) => {
+    if (dropped.includes(MOVEMENTS[mid].short)) return;
+    if (!dropRung(mid, `${why} the morning after ${target}`)) return;
+    dropped.push(MOVEMENTS[mid].short);
+    if (!reasons.includes(why)) reasons.push(why);
+  };
+  if (score >= PROGRAM.dropPainMin)
+    info.movements.forEach(mid => { if (MOVEMENTS[mid]) stepBack(mid, `knee ${score}/10`); });
+  /* Working off a step loads the Achilles through a range the knee score
+     says nothing about, so stiffness there steps that movement back on its
+     own -- never anything else trained the same day. */
+  if (entry.achilles != null && entry.achilles >= PROGRAM.checks.achillesDropMin
+      && loggedWork("sl_calf", target))
+    stepBack("sl_calf", `Achilles/calf stiffness ${entry.achilles}/10`);
+
   const notes = [];
   if (entry.hamstring != null && entry.hamstring >= PROGRAM.checks.hamstringPauseMin){
     const from = entry.date;
@@ -1286,7 +1309,7 @@ function answerCheck(score, forDate, extras){
 
   if (dropped.length){
     showModal(`<h2 style="color:var(--amber)">Rung dropped</h2>
-      <p>A <b>${score}/10</b> the morning after ${esc(fmtShort(target))} steps ${esc(dropped.join(" and "))} back one rung.</p>
+      <p>${esc(joinList(reasons))} the morning after ${esc(fmtShort(target))} steps ${esc(joinList(dropped))} back one rung.</p>
       <p class="dim">The load comes back the same way it went up: two clean sessions in a row.</p>
       <button class="primary big-btn" onclick="closeModal(); render();">Understood</button>`);
     return;
@@ -3002,6 +3025,7 @@ function progHTML(){
           : r.top ? '<span class="chip">top</span>'
           : `<span class="chip">${p.streak}/2</span>`}</div>
       <div class="loadbig" style="margin-top:8px;">${esc(r.label)}</div>
+      ${m.loadNote ? `<p class="faint" style="margin:4px 0 0;">${esc(m.loadNote)}</p>` : ""}
       <p class="faint" style="margin:4px 0 0;">${daysBetween(p.since, todayStr())} days at this rung${m.kneeCheck?" · knee-tracking checked on advance":""}</p>
       ${waiting.length ? `<div class="banner blue" style="margin:10px 0 0;"><span>⏳ ${waiting.length} session${waiting.length>1?"s":""} waiting on a 24-hour check.</span>
         <button onclick="backfillCheck('${waiting[0]}')">Log it</button></div>` : ""}

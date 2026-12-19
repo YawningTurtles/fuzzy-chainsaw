@@ -1,5 +1,5 @@
 {
-  "status": "partial",
+  "status": "confirmed",
   "note": "Day and venue from deathfests.com, 19 December 2026. No set times published yet. Within a venue, bands are listed in the site's billing order.",
   "stageNotes": {
     "Angels Rock Bar": "Free admission with the same day's ticket"
@@ -27,8 +27,7 @@
       "label": "Fri",
       "long": "Friday 28 May",
       "sub": "Day 2",
-      "confirmed": false,
-      "note": "Friday's main venues still need checking against the site. Angels Rock Bar is confirmed. The venues for Overkill, YOB, Demolition Hammer, Exumer, Exhumed, Black Breath, Satan's Revenge on Mankind and Replicant come from press coverage. The rest are on Friday only because every other day's list is complete without them."
+      "confirmed": true
     },
     {
       "key": "sat",
@@ -228,161 +227,161 @@
       "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 26
+      "order": 1001
     },
     "YOB": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 27
+      "order": 1002
     },
     "Demolition Hammer": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 28
+      "order": 1003
     },
     "Exumer": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 29
+      "order": 1004
     },
     "Exhumed": {
       "day": "fri",
       "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 30
+      "order": 1005
     },
     "Black Breath": {
       "day": "fri",
       "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 31
+      "order": 1014
     },
     "Satan's Revenge on Mankind": {
       "day": "fri",
       "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 32
+      "order": 1015
     },
     "Replicant": {
       "day": "fri",
       "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 33
+      "order": 1018
     },
     "Naglfar": {
       "day": "fri",
-      "stage": null,
+      "stage": "Nevermore Hall",
       "start": null,
       "end": null,
-      "order": 34
+      "order": 1009
     },
     "Funebrarum": {
       "day": "fri",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 35
+      "order": 1006
     },
     "Lamp of Murmuur": {
       "day": "fri",
-      "stage": null,
+      "stage": "Nevermore Hall",
       "start": null,
       "end": null,
-      "order": 36
+      "order": 1010
     },
     "Guineapig": {
       "day": "fri",
-      "stage": null,
+      "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 37
+      "order": 1016
     },
     "Temple of Void": {
       "day": "fri",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 38
+      "order": 1008
     },
     "Cruciamentum": {
       "day": "fri",
-      "stage": null,
+      "stage": "Market Place / Power Plant",
       "start": null,
       "end": null,
-      "order": 39
+      "order": 1007
     },
     "Immortal Suffering": {
       "day": "fri",
-      "stage": null,
+      "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 40
+      "order": 1017
     },
     "Ancient Death": {
       "day": "fri",
-      "stage": null,
+      "stage": "Nevermore Hall",
       "start": null,
       "end": null,
-      "order": 41
+      "order": 1013
     },
     "Bogside Sniper Squadron": {
       "day": "fri",
-      "stage": null,
+      "stage": "Nevermore Hall",
       "start": null,
       "end": null,
-      "order": 42
+      "order": 1011
     },
     "Night of the Vampire": {
       "day": "fri",
-      "stage": null,
+      "stage": "Nevermore Hall",
       "start": null,
       "end": null,
-      "order": 43
+      "order": 1012
     },
     "Desolus": {
       "day": "fri",
-      "stage": null,
+      "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 44
+      "order": 1020
     },
     "Ripping Remains": {
       "day": "fri",
-      "stage": null,
+      "stage": "Soundstage",
       "start": null,
       "end": null,
-      "order": 45
+      "order": 1019
     },
     "Nak'ay": {
       "day": "fri",
       "stage": "Angels Rock Bar",
       "start": null,
       "end": null,
-      "order": 46
+      "order": 1021
     },
     "Human Pancake": {
       "day": "fri",
       "stage": "Angels Rock Bar",
       "start": null,
       "end": null,
-      "order": 47
+      "order": 1022
     },
     "Saprogenous": {
       "day": "fri",
       "stage": "Angels Rock Bar",
       "start": null,
       "end": null,
-      "order": 48
+      "order": 1023
     },
     "Enslaved": {
       "day": "sat",

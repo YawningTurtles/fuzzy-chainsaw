@@ -18,10 +18,14 @@ Touch Trainer in `/touch/` without colliding with either. Its service worker is 
 - **Biggest disagreements** sort — where my prediction and her rating diverge most.
 - Search, filters (8+, 6+, special sets, moved in v2, not yet rated) and sorts
   (my score, disagreement, band, country, year formed).
+- A **Day plan** view: tabs for Wed (pre-fest) through Sun, plus TBA for bands with no day yet.
+  Each day lists its bands by venue (or in running order once set times exist), and a star adds a
+  set to your plan. "Our plan only" shrinks a day to just the starred sets; once set times are in,
+  overlapping starred sets are flagged as clashes. Tapping a band name opens its full card.
 - A seen-it toggle and free-text notes per band, for use during the festival.
 - Export/import of all your state as a JSON file, to move it between two phones.
 
-Her scores, seen-it ticks and notes live in `localStorage` on each device. They are never
+Her scores, the plan, seen-it ticks and notes live in `localStorage` on each device. They are never
 written back into `bands.json` and never leave the phone unless you export them.
 
 ## Local preview
@@ -56,6 +60,21 @@ over `file://`, so `bands.json` never loads. The app detects this and says so. U
 next launch with signal even without the cache bump. Any change to `index.html`, `app.css`,
 `app.js` or the fonts **does** need the bump, or installed phones keep serving the old shell
 for weeks.
+
+## Updating the schedule
+
+Day, venue and set times live in `schedule.json`, separate from the band write-ups. Each entry in
+`sets` is keyed by the band's exact `name` from `bands.json`:
+
+```json
+"Candlemass": { "day": "thu", "stage": "Power Plant Live", "start": "21:30", "end": "22:45" }
+```
+
+`day` is one of the `key`s in `days`; `stage`, `start` and `end` may be `null`. Times are 24-hour;
+anything before 06:00 counts as after midnight of that festival day. A band missing from `sets`
+shows under TBA. Set `status` to `"confirmed"` (or remove it) once the data is checked against the
+official running order, and the provisional notice goes away. Like `bands.json`, it is fetched
+network-first, so a data-only change needs no cache bump.
 
 ## Installing on an iPhone
 

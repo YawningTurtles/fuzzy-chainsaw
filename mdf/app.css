@@ -45,7 +45,7 @@ body{
 }
 
 /* Every top-level band shares one gutter and one measure. */
-.masthead,.controls,#list,.panel,footer{
+.masthead,.views,.controls,#list,#days,.panel,footer{
   max-width:1080px;
   margin:0 auto;
   padding-left:var(--gutter);
@@ -321,6 +321,115 @@ textarea{
   min-height:76px;
   resize:vertical;
 }
+
+/* ---- view switch ---- */
+.views{display:flex;gap:0;padding-top:14px;padding-bottom:0}
+.viewtab{
+  flex:1 1 0;
+  background:none;
+  border:0;
+  border-bottom:2px solid var(--rule);
+  color:var(--dim);
+  font:inherit;
+  font-size:14px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  min-height:var(--tap);
+  cursor:pointer;
+}
+.viewtab[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--blood)}
+.viewtab:focus-visible,.daytab:focus-visible,.star:focus-visible,.dname:focus-visible{
+  outline:2px solid var(--blood);
+  outline-offset:2px;
+}
+.when{margin:4px 0 0;color:var(--ink);font-size:13px}
+.tag.plantag{color:var(--ink);border-color:var(--blood)}
+
+/* ---- day plan ---- */
+.daybar{
+  position:sticky;
+  top:0;
+  z-index:5;
+  background:#000;
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+  padding:calc(10px + env(safe-area-inset-top)) 0 10px;
+  border-bottom:1px solid var(--rule);
+}
+.daytabs{display:flex;gap:4px;flex:1 1 280px}
+.daytab{
+  flex:1 1 0;
+  min-width:0;
+  background:none;
+  border:1px solid var(--rule);
+  color:var(--dim);
+  font:inherit;
+  padding:6px 2px;
+  min-height:48px;
+  border-radius:2px;
+  cursor:pointer;
+  line-height:1.15;
+}
+.daytab b{display:block;font-size:15px;font-weight:700;text-transform:uppercase}
+.daytab small{display:block;font-size:11px;color:var(--dimmer);font-variant-numeric:tabular-nums}
+.daytab[aria-pressed=true]{border-color:var(--blood);background:var(--bloodlow);color:var(--ink)}
+.daytab[aria-pressed=true] small{color:var(--ink)}
+.schednote{margin:12px 0 0;color:var(--dimmer);font-size:12.5px;max-width:66ch}
+.dayhead{padding:22px 0 4px}
+.dayhead h2{
+  margin:0;
+  font-size:clamp(24px,6.5vw,36px);
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:-.02em;
+  line-height:1;
+}
+.dayhead .dim{margin:6px 0 0;color:var(--dim);font-size:13px}
+#dayplan{padding-bottom:30px}
+.drow{
+  display:grid;
+  grid-template-columns:var(--tap) 4.9em 1fr auto;
+  gap:0 12px;
+  align-items:start;
+  padding:14px 0;
+  border-bottom:1px solid var(--rule);
+}
+.drow.wasseen{opacity:.6}
+.star{
+  background:none;
+  border:1px solid var(--rule);
+  color:var(--dimmer);
+  font-size:22px;
+  line-height:1;
+  width:var(--tap);
+  height:var(--tap);
+  border-radius:2px;
+  cursor:pointer;
+}
+.star[aria-pressed=true]{color:#fff;background:var(--blood);border-color:var(--blood)}
+.dtime{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;padding-top:2px;white-space:nowrap}
+.dtime:empty{display:none}
+.dtime small{display:block;font-size:11px;font-weight:400;color:var(--dimmer)}
+.drow.untimed{grid-template-columns:var(--tap) 1fr auto}
+.dname{
+  background:none;
+  border:0;
+  padding:0;
+  color:var(--ink);
+  font:inherit;
+  font-size:17px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:-.01em;
+  text-align:left;
+  cursor:pointer;
+}
+.drow .facts{margin-top:3px}
+.drow .score{font-size:24px;text-align:right}
+.tag.clash{color:#fff;background:var(--blood);border-color:var(--blood)}
 
 /* ---- panels ---- */
 .panel,footer{border-top:1px solid var(--rule);padding-top:26px;padding-bottom:26px}

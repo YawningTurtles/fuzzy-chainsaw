@@ -1,19 +1,27 @@
 /* Maryland Deathfest XXII companion.
    bands.json is read-only seed data. Everything the two of you type — Paige's
    own score, seen-it ticks, notes — lives in localStorage and is merged over
-   the seed on load, keyed by band name. */
+   the seed on load, keyed by band name.
+   schedule.json is separate seed data — which day, venue and set time each band
+   plays — so it can be swapped when the official running order lands without
+   touching the band write-ups. The plan (which sets you intend to catch) is
+   user state like everything else. */
 
 'use strict';
 
 var STORE = 'mdf-xxii-state-v1';
 var BANDS = [];
-var state = {};                 // name -> {seen, paigeRank, notes}
+var state = {};                 // name -> {seen, paigeRank, notes, plan}
+var SCHED = { days:[], sets:{} };
+var view = 'bands';
+var day = null;
+var planOnly = false;
 var cards = new Map();          // band -> card element
 var groups = [];
 var order = 'paige';
 var mode = 'all';
 
-var listEl, countEl, tallyEl, qEl, sortEl, statusEl;
+var listEl, countEl, tallyEl, qEl, sortEl, statusEl, daysEl;
 
 /* ---------- persistence ---------- */
 
@@ -31,7 +39,7 @@ function saveState(){
 }
 
 function userOf(name){
-  if(!state[name]) state[name] = { seen:false, paigeRank:null, notes:'' };
+  if(!state[name]) state[name] = { seen:false, paigeRank:null, notes:'', plan:false };
   return state[name];
 }
 
@@ -90,6 +98,7 @@ function matchesFilter(b){
     case 'rec':     return b.rec;
     case 'moved':   return b.delta !== 0 || b.v3Prev !== null;
     case 'unrated': return u.paigeRank == null;
+    case 'plan':    return !!u.plan;
     default:        return true;
   }
 }
@@ -119,6 +128,8 @@ function buildCard(b){
 
   var facts = [b.country, b.formed ? 'formed ' + b.formed : null, b.genre].filter(Boolean).join('  ·  ');
   mid.appendChild(el('p','facts', facts));
+  var when = whenText(b);
+  if(when) mid.appendChild(el('p','when', when));
 
   var tags = el('div','tags');
   if(b.verdict){
@@ -138,6 +149,8 @@ function buildCard(b){
   }
   if(b.specialSet) tags.appendChild(el('span','tag','Special set'));
   if(b.deepDive)   tags.appendChild(el('span','tag','Deep dive'));
+  var planTag = el('span','tag plantag','In our plan');
+  tags.appendChild(planTag);
   var seenTag = el('span','tag seentag','Seen');
   tags.appendChild(seenTag);
   mid.appendChild(tags);
@@ -219,6 +232,12 @@ function buildCard(b){
   detail.appendChild(fs);
 
   var drow = el('div','detailrow');
+  var planBtn = el('button','seen planbtn','Add to plan');
+  planBtn.type = 'button';
+  planBtn.setAttribute('aria-pressed','false');
+  planBtn.addEventListener('click', function(){ togglePlan(b); });
+  drow.appendChild(planBtn);
+
   var seenBtn = el('button','seen','Seen it');
   seenBtn.type = 'button';
   seenBtn.setAttribute('aria-pressed','false');
@@ -270,6 +289,9 @@ function buildCard(b){
       herGap.textContent = d === 0 ? 'agreed' : (d > 0 ? '+' + d : String(d));
     }
     seenTag.hidden = !s.seen;
+    planTag.hidden = !s.plan;
+    planBtn.setAttribute('aria-pressed', s.plan ? 'true' : 'false');
+    planBtn.textContent = s.plan ? 'In our plan ✓' : 'Add to plan';
     seenBtn.setAttribute('aria-pressed', s.seen ? 'true' : 'false');
     seenBtn.textContent = s.seen ? 'Seen it ✓' : 'Seen it';
     rateBtns.forEach(function(btn, i){
@@ -282,6 +304,226 @@ function buildCard(b){
 }
 
 function paint(b){ cards.get(b)._paint(); }
+
+function togglePlan(b){
+  var cur = userOf(b.name);
+  cur.plan = !cur.plan;
+  saveState();
+  paint(b);
+  apply();
+  if(view === 'days') renderDays();
+}
+
+/* ---------- schedule ---------- */
+
+function dayOf(key){
+  for(var i=0;i<SCHED.days.length;i++) if(SCHED.days[i].key === key) return SCHED.days[i];
+  return null;
+}
+
+/* "21:40" -> minutes after noon-ish; sets after midnight belong to the night before. */
+function mins(t){
+  if(!t) return null;
+  var m = /^(\d{1,2}):(\d{2})$/.exec(t);
+  if(!m) return null;
+  var v = (+m[1]) * 60 + (+m[2]);
+  if(+m[1] < 6) v += 24 * 60;
+  return v;
+}
+
+function clock(t){
+  var v = mins(t);
+  if(v == null) return '';
+  var h = Math.floor(v / 60) % 24, mm = v % 60;
+  var ap = h >= 12 ? 'pm' : 'am';
+  h = h % 12 || 12;
+  return h + (mm ? ':' + (mm < 10 ? '0' : '') + mm : '') + ap;
+}
+
+function timeText(set){
+  if(!set || !set.start) return '';
+  return clock(set.start) + (set.end ? '–' + clock(set.end) : '');
+}
+
+function whenText(b){
+  var set = b.set;
+  if(!set) return 'Day not announced';
+  var d = dayOf(set.day);
+  return [d ? d.long : set.day, set.stage, timeText(set)].filter(Boolean).join('  ·  ');
+}
+
+function pickDefaultDay(){
+  var today = new Date();
+  var iso = today.getFullYear() + '-' + ('0' + (today.getMonth()+1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
+  for(var i=0;i<SCHED.days.length;i++) if(SCHED.days[i].date === iso) return SCHED.days[i].key;
+  for(var j=0;j<SCHED.days.length;j++){
+    var k = SCHED.days[j].key;
+    if(BANDS.some(function(b){ return b.set && b.set.day === k; })) return k;
+  }
+  return SCHED.days.length ? SCHED.days[0].key : 'tba';
+}
+
+function bandsOn(key){
+  return BANDS.filter(function(b){
+    return key === 'tba' ? !b.set : (b.set && b.set.day === key);
+  });
+}
+
+/* Two planned sets on the same day whose times overlap. */
+function clashesFor(b, pool){
+  if(!b.set || !b.set.start) return [];
+  var s1 = mins(b.set.start), e1 = mins(b.set.end) || s1 + 30;
+  return pool.filter(function(o){
+    if(o === b || !o.set || !o.set.start || !userOf(o.name).plan) return false;
+    var s2 = mins(o.set.start), e2 = mins(o.set.end) || s2 + 30;
+    return s1 < e2 && s2 < e1;
+  });
+}
+
+function dayRow(b, pool){
+  var u = userOf(b.name);
+  var row = el('div','drow' + (u.plan ? ' planned' : '') + (u.seen ? ' wasseen' : '')
+                       + (b.set && b.set.start ? '' : ' untimed'));
+
+  var star = el('button','star', u.plan ? '★' : '☆');
+  star.type = 'button';
+  star.setAttribute('aria-pressed', u.plan ? 'true' : 'false');
+  star.setAttribute('aria-label', (u.plan ? 'Remove ' : 'Add ') + b.name + (u.plan ? ' from' : ' to') + ' the plan');
+  star.addEventListener('click', function(){ togglePlan(b); });
+  row.appendChild(star);
+
+  if(b.set && b.set.start){
+    var t = el('div','dtime', clock(b.set.start));
+    if(b.set.end) t.appendChild(el('small', null, 'to ' + clock(b.set.end)));
+    row.appendChild(t);
+  }
+
+  var mid = el('div','dmid');
+  var name = el('button','dname', b.name);
+  name.type = 'button';
+  name.addEventListener('click', function(){ openBand(b); });
+  mid.appendChild(name);
+  var bits = [b.genre];
+  if(b.specialSet) bits.unshift(b.specialSet);
+  mid.appendChild(el('p','facts', bits.join('  ·  ')));
+  var tags = el('div','tags');
+  if(b.verdict) tags.appendChild(el('span','tag v-' + b.verdict,
+    VLABEL[b.verdict] + (b.stars ? ' ' + '★'.repeat(b.stars) : '')));
+  if(b.rec) tags.appendChild(el('span','tag rec','Drew & Ryan rec'));
+  if(u.seen) tags.appendChild(el('span','tag','Seen'));
+  if(u.plan){
+    var c = clashesFor(b, pool);
+    if(c.length) tags.appendChild(el('span','tag clash','Clashes with ' + c.map(function(o){ return o.name; }).join(', ')));
+  }
+  mid.appendChild(tags);
+  row.appendChild(mid);
+
+  var sc = el('div','score' + (b.paige >= 8 ? ' s-hi' : ''));
+  sc.appendChild(document.createTextNode(u.paigeRank != null ? String(u.paigeRank) : String(b.paige)));
+  sc.appendChild(el('small', null, u.paigeRank != null ? 'Paige' : 'my call'));
+  row.appendChild(sc);
+  return row;
+}
+
+function renderDays(){
+  var tabs = document.getElementById('daytabs');
+  var body = document.getElementById('dayplan');
+  tabs.textContent = '';
+  body.textContent = '';
+
+  var keys = SCHED.days.map(function(d){ return d.key; }).concat(['tba']);
+  if(keys.indexOf(day) === -1) day = pickDefaultDay();
+
+  keys.forEach(function(k){
+    var d = dayOf(k);
+    var pool = bandsOn(k);
+    var planned = pool.filter(function(b){ return userOf(b.name).plan; }).length;
+    var btn = el('button','daytab');
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', k === day ? 'true' : 'false');
+    btn.appendChild(el('b', null, d ? d.label : 'TBA'));
+    btn.appendChild(el('small', null, planned ? planned + ' ★' : (pool.length ? String(pool.length) : '—')));
+    btn.addEventListener('click', function(){ day = k; renderDays(); });
+    tabs.appendChild(btn);
+  });
+
+  var d = dayOf(day);
+  var pool = bandsOn(day);
+  var planned = pool.filter(function(b){ return userOf(b.name).plan; });
+
+  var head = el('div','dayhead');
+  head.appendChild(el('h2', null, d ? d.long : 'Day not announced yet'));
+  head.appendChild(el('p','dim', (d ? d.sub + '  ·  ' : '') +
+    pool.length + (pool.length === 1 ? ' band' : ' bands') + '  ·  ' + planned.length + ' in our plan'));
+  body.appendChild(head);
+
+  var shown = planOnly ? planned : pool;
+  if(!shown.length){
+    body.appendChild(el('p','empty', planOnly && pool.length
+      ? 'Nothing planned for this day yet. Turn off “Our plan only” and star the sets you want.'
+      : (day === 'tba' ? 'Every band has a day.' : 'No bands placed on this day yet.')));
+    return;
+  }
+
+  var timed = shown.some(function(b){ return b.set && b.set.start; });
+  if(timed){
+    /* Running order: one list by start time, venue on each row. */
+    shown.sort(function(a,b){
+      return ((mins(a.set && a.set.start) || 9999) - (mins(b.set && b.set.start) || 9999)) || byName(a,b);
+    });
+    shown.forEach(function(b){
+      var row = dayRow(b, pool);
+      var st = b.set && b.set.stage;
+      if(st) row.querySelector('.facts').textContent = st + '  ·  ' + row.querySelector('.facts').textContent;
+      body.appendChild(row);
+    });
+  }else{
+    /* No times yet: group by venue, best bets first. */
+    var byStage = {}, order = [];
+    shown.forEach(function(b){
+      var st = (b.set && b.set.stage) || 'Venue not announced';
+      if(!byStage[st]){ byStage[st] = []; order.push(st); }
+      byStage[st].push(b);
+    });
+    order.forEach(function(st){
+      var h = el('h3','ghead');
+      h.appendChild(el('span', null, st));
+      h.appendChild(el('small', null, byStage[st].length + (byStage[st].length === 1 ? ' band' : ' bands')));
+      body.appendChild(h);
+      byStage[st].sort(function(a,b){
+        var ua = userOf(a.name).plan, ub = userOf(b.name).plan;
+        return (ub - ua) || (VRANK[a.verdict] - VRANK[b.verdict]) || (b.paige - a.paige) || byName(a,b);
+      }).forEach(function(b){ body.appendChild(dayRow(b, pool)); });
+    });
+  }
+}
+
+function setView(v){
+  view = v === 'days' ? 'days' : 'bands';
+  document.querySelectorAll('.viewtab').forEach(function(t){
+    t.setAttribute('aria-pressed', t.dataset.view === view ? 'true' : 'false');
+  });
+  document.getElementById('bandsview').hidden = view !== 'bands';
+  daysEl.hidden = view !== 'days';
+  if(view === 'days') renderDays();
+  if(location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+}
+
+function openBand(b){
+  setView('bands');
+  var card = cards.get(b);
+  if(card.style.display === 'none'){
+    qEl.value = '';
+    document.querySelectorAll('.chip').forEach(function(o){
+      o.setAttribute('aria-pressed', o.dataset.filter === 'all' ? 'true' : 'false');
+    });
+    mode = 'all';
+    apply();
+  }
+  card.classList.add('open');
+  card.querySelector('.rowhead').setAttribute('aria-expanded','true');
+  card.scrollIntoView({ block:'start' });
+}
 
 /* ---------- render ---------- */
 
@@ -415,6 +657,7 @@ function importState(file){
       else if(v.paigeRank === null) cur.paigeRank = null;
       if(typeof v.seen === 'boolean') cur.seen = v.seen;
       if(typeof v.notes === 'string' && v.notes) cur.notes = v.notes;
+      if(typeof v.plan === 'boolean') cur.plan = cur.plan || v.plan;
       n++;
     });
 
@@ -423,6 +666,7 @@ function importState(file){
     BANDS.forEach(paint);
     updateTally();
     render();
+    if(view === 'days') renderDays();
     setStatus('Merged ratings for ' + n + (n === 1 ? ' band.' : ' bands.'));
   };
   reader.onerror = function(){ setStatus('Could not read that file.'); };
@@ -441,6 +685,15 @@ function wire(){
     });
   });
   qEl.addEventListener('input', apply);
+  document.querySelectorAll('.viewtab').forEach(function(t){
+    t.addEventListener('click', function(){ setView(t.dataset.view); window.scrollTo(0,0); });
+  });
+  var po = document.getElementById('planonly');
+  po.addEventListener('click', function(){
+    planOnly = !planOnly;
+    po.setAttribute('aria-pressed', planOnly ? 'true' : 'false');
+    renderDays();
+  });
   sortEl.addEventListener('change', function(){ order = sortEl.value; render(); });
 
   document.getElementById('export').addEventListener('click', exportState);
@@ -452,11 +705,20 @@ function wire(){
   });
 }
 
-function start(data){
+function start(data, sched){
+  if(sched && sched.sets && sched.days) SCHED = sched;
+  var note = document.getElementById('schednote');
+  if(note){
+    note.textContent = SCHED.status === 'provisional'
+      ? 'Provisional: ' + (SCHED.note || 'not yet checked against the official running order.')
+      : (SCHED.note || '');
+    note.hidden = !note.textContent;
+  }
   BANDS = data.map(function(b){
     b.slug = b.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
     b.sortName = b.name.replace(/^The\s+/i,'');
     b.country0 = b.country.split(' / ')[0];
+    b.set = SCHED.sets[b.name] || null;
     b.haystack = [b.name,b.country,b.genre,b.why,b.pedigree,b.usFrequency,b.specialSet,b.paigeNote,
                   b.paigeQuote,b.v3Note,b.verdict,b.rec ? 'drew ryan rec' : '',b.recBy]
       .filter(Boolean).join(' ').toLowerCase();
@@ -468,6 +730,8 @@ function start(data){
   wire();
   render();
   updateTally();
+  day = pickDefaultDay();
+  setView(location.hash === '#days' ? 'days' : 'bands');
 }
 
 function failed(){
@@ -489,12 +753,18 @@ document.addEventListener('DOMContentLoaded', function(){
   qEl      = document.getElementById('q');
   sortEl   = document.getElementById('sort');
   statusEl = document.getElementById('toolStatus');
+  daysEl   = document.getElementById('days');
 
   loadState();
 
+  /* The schedule is optional: if it is missing the band guide still works. */
+  var sched = fetch('./schedule.json')
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .catch(function(){ return null; });
+
   fetch('./bands.json')
     .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
-    .then(start)
+    .then(function(data){ return sched.then(function(s){ start(data, s); }); })
     .catch(failed);
 });
 

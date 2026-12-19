@@ -8,7 +8,7 @@
 
    BUMP THIS VERSION whenever any shell file changes, or installed phones keep
    serving the old app for weeks. */
-const CACHE = "mdf-v2";
+const CACHE = "mdf-v3";
 
 const SHELL = [
   "./",
@@ -17,6 +17,7 @@ const SHELL = [
   "./app.js",
   "./manifest.webmanifest",
   "./bands.json",
+  "./schedule.json",
   "./fonts/archivo-var-latin.woff2",
   "./fonts/instrument-serif-italic-latin.woff2",
   "./icons/icon-192.png",
@@ -66,7 +67,7 @@ self.addEventListener("fetch", (e) => {
   }
 
   // Data: network first, so a lineup update lands; cache is the fallback.
-  if (url.pathname.endsWith("/bands.json")) {
+  if (url.pathname.endsWith("/bands.json") || url.pathname.endsWith("/schedule.json")) {
     e.respondWith(
       fetch(req)
         .then((resp) => {

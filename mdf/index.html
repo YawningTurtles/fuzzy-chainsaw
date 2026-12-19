@@ -24,6 +24,21 @@
   <p class="tally" id="tally">Loading&hellip;</p>
 </header>
 
+<nav class="views" aria-label="Views">
+  <button class="viewtab" data-view="bands" aria-pressed="true">Bands</button>
+  <button class="viewtab" data-view="days" aria-pressed="false">Day plan</button>
+</nav>
+
+<section id="days" hidden>
+  <div class="daybar">
+    <div class="daytabs" id="daytabs" role="group" aria-label="Festival day"></div>
+    <button class="chip" id="planonly" aria-pressed="false">Our plan only</button>
+  </div>
+  <p class="schednote" id="schednote" hidden></p>
+  <div id="dayplan" aria-live="polite"></div>
+</section>
+
+<div id="bandsview">
 <div class="controls">
   <div class="row">
     <input type="search" id="q" placeholder="Search band, country, genre&hellip;" aria-label="Search bands"
@@ -45,18 +60,20 @@
     <button class="chip" data-filter="rec">Drew &amp; Ryan</button>
     <button class="chip" data-filter="moved">Rescored</button>
     <button class="chip" data-filter="unrated">No score yet</button>
+    <button class="chip" data-filter="plan">Our plan</button>
     <span class="count" id="count"></span>
   </div>
 </div>
 
 <main id="list" aria-live="polite"></main>
+</div>
 
 <section class="panel" id="tools">
   <h2>Move this between phones</h2>
-  <p>Your ratings, seen-it ticks and notes live only on this device. Export writes them to a file you can
+  <p>Your ratings, plan, seen-it ticks and notes live only on this device. Export writes them to a file you can
     AirDrop or message across; import merges that file into whatever is already here.</p>
   <div class="toolrow">
-    <button id="export" class="btn">Export ratings</button>
+    <button id="export" class="btn">Export ratings &amp; plan</button>
     <button id="import" class="btn">Import ratings</button>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
   </div>
@@ -78,6 +95,8 @@
   <p class="fine">Version 2 had recalibrated after Exumer, Martyr and Mortem all scored 6 and drew opposite
     reactions; 32 scores moved then. The Drew &amp; Ryan rec list is the nine bands off your own shortlist.
     Angels Rock Bar and pre-fest bands are still to be announced.</p>
+  <p class="fine">The day plan reads day, venue and set time from schedule.json. Star a set to add it to
+    the plan; once set times are in, two starred sets that overlap are flagged as a clash.</p>
 </footer>
 
 <script src="./app.js"></script>
